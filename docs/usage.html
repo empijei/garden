@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Usage Cookbook | garden</title>
-  <meta name="description" content="Install garden and learn idiomatic, safe-by-construction Go patterns for SQL, HTTP, templates, URLs, filesystems, archives, cryptography, serialization, networking, and logging." />
+  <title>Usage | garden</title>
+  <meta name="description" content="Examples for garden packages: SQL, HTTP, templates, URLs, filesystems, exec, archives, crypto, encoding, and logging." />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,7 +34,7 @@
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
           GitHub
         </a>
-        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet online, module pending publication)">
+        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet online)">
           GoDoc
           <span class="pill-badge">soon</span>
         </a>
@@ -67,10 +67,10 @@
   <main id="main">
     <section class="page-banner">
       <div class="container">
-        <span class="eyebrow">Usage Cookbook</span>
-        <h1>Idiomatic, Safe-by-Construction Go</h1>
+        <span class="eyebrow">Usage</span>
+        <h1>Examples</h1>
         <p class="lead">
-          Import <code>github.com/empijei/garden/&lt;stdlib-path&gt;</code> instead of the unhardened standard library package. Everything below reflects real, verified signatures from the repository.
+          Import <code>github.com/empijei/garden/&lt;stdlib-path&gt;</code> in place of the Go standard library package.
         </p>
       </div>
     </section>
@@ -79,44 +79,38 @@
       <aside class="doc-toc" aria-label="On this page">
         <div class="toc-title">On this page</div>
         <ul class="toc-list">
-          <li><a href="#install">Installation &amp; GoDoc</a></li>
-          <li><a href="#quickstart">Complete Greenfield Server</a></li>
-          <li><a href="#sql">SQL (database/sql)</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#quickstart">Web Server</a></li>
+          <li><a href="#sql">SQL</a></li>
           <li><a href="#http">HTTP &amp; Web Security</a></li>
           <li><a href="#templates-urls">Templates &amp; URLs</a></li>
           <li><a href="#files-exec-archives">Files, Exec &amp; Archives</a></li>
-          <li><a href="#crypto">Cryptography &amp; TLS</a></li>
+          <li><a href="#crypto">Crypto &amp; TLS</a></li>
           <li><a href="#encoding-net-log">Encoding, Mail, Flags &amp; Logs</a></li>
         </ul>
       </aside>
 
       <article class="doc-content">
         <section id="install">
-          <h2>Installation &amp; Local GoDoc</h2>
-          <p>
-            The root library module targets <strong>Go 1.25+</strong> and has <strong>zero external dependencies</strong>:
-          </p>
+          <h2>Install</h2>
+          <p>Requires Go 1.25+. Zero external dependencies.</p>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">shell</span></div>
 <pre><code>go get github.com/empijei/garden</code></pre>
           </div>
           <div class="callout godoc">
-            <div class="callout-title">GoDoc Not Yet Online</div>
+            <div class="callout-title">Local GoDoc</div>
             <p>
-              Full API docs will appear at <a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>pkg.go.dev/github.com/empijei/garden</code></a> once published. Until then, browse package comments with <code>go doc</code> from a local checkout:
+              <a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>pkg.go.dev/github.com/empijei/garden</code></a> is not published yet. Read docs locally with:
             </p>
             <p><code>go doc github.com/empijei/garden/net/http</code> &nbsp;&middot;&nbsp; <code>go doc github.com/empijei/garden/database/sql.New</code></p>
           </div>
         </section>
 
         <section id="quickstart">
-          <h2>Complete Greenfield Server</h2>
-          <p>
-            A minimal web server combining hardened <code>database/sql</code>, <code>html/template</code>, <code>net/http</code>, explicit <code>net/http/pprof</code>, and <code>os</code>:
-          </p>
+          <h2>Web Server</h2>
           <figure class="doc-figure">
-            <img src="assets/garden-cookbook.jpg" alt="Two cheerful sky-blue Go gophers wearing sage-green aprons following an open illustrated gardening book at a sunlit wooden potting bench surrounded by terracotta pots, a copper watering can, golden seed packets, and flowers" width="1344" height="756" />
-            <figcaption>Mix and match safe-by-construction recipes from the cookbook: every sink enforces its trust boundary at compile time.</figcaption>
+            <img src="assets/garden-cookbook.jpg" alt="Two Go gophers reading a gardening book at a potting bench" width="1344" height="756" />
           </figure>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">main.go</span></div>
@@ -149,14 +143,14 @@
         }
     })
 
-    <span class="tok-cm">// Explicit non-default pprof server (zero init() side effects on DefaultServeMux).</span>
+    <span class="tok-cm">// Explicit pprof server (no init() side effects on DefaultServeMux).</span>
     adminMux := http.<span class="tok-fn">NewServeMux</span>()
     pprof.<span class="tok-fn">Register</span>(adminMux)
     <span class="tok-kw">go func</span>() {
         _ = http.<span class="tok-fn">NewServer</span>(<span class="tok-str">"127.0.0.1:6060"</span>, adminMux).<span class="tok-fn">ListenAndServe</span>()
     }()
 
-    <span class="tok-cm">// Hardened server: mandatory timeouts, TLS 1.3 default, SecurityHeaders, CSRF protection.</span>
+    <span class="tok-cm">// Timeouts, TLS 1.3 default, SecurityHeaders, and CSRF protection enabled.</span>
     srv := http.<span class="tok-fn">NewServer</span>(<span class="tok-str">":8443"</span>, mux)
     _ = srv.<span class="tok-fn">ListenAndServeTLS</span>(
         os.<span class="tok-fn">PathFromConstant</span>(<span class="tok-str">"cert.pem"</span>),
@@ -173,7 +167,7 @@
         <section id="sql">
           <h2>SQL (<code>garden/database/sql</code>)</h2>
           <p>
-            <code>QueryContext</code>, <code>ExecContext</code>, and <code>PrepareContext</code> require a <code>TrustedSQL</code> value built from compile-time constants via <code>sql.New</code> or composed strictly from other <code>TrustedSQL</code> values via <code>sql.Concat</code> and <code>sql.Join</code>.
+            <code>QueryContext</code>, <code>ExecContext</code>, and <code>PrepareContext</code> require a <code>TrustedSQL</code> built from constants with <code>sql.New</code>, <code>sql.Concat</code>, and <code>sql.Join</code>.
           </p>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">sql_example.go</span></div>
@@ -205,18 +199,16 @@
         <section id="http">
           <h2>HTTP &amp; Web Security (<code>garden/net/http</code>)</h2>
           <p>
-            <code>garden/net/http</code> preserves standard <code>http.Handler</code> and <code>http.ResponseWriter</code> interfaces while removing global mutable state (<code>DefaultServeMux</code>, <code>DefaultClient</code>) and enforcing typed response helpers via <code>gardenlint</code>.
+            Keeps <code>http.Handler</code> and <code>http.ResponseWriter</code>, drops <code>DefaultServeMux</code> and <code>DefaultClient</code>, and replaces raw writes with typed helpers:
           </p>
 
-          <h3>Typed Response Helpers</h3>
           <ul>
-            <li><strong>Markup &amp; templates:</strong> <code>WriteHTML</code>, <code>WriteTemplate</code>, <code>WriteNamedTemplate</code></li>
+            <li><strong>HTML &amp; templates:</strong> <code>WriteHTML</code>, <code>WriteTemplate</code>, <code>WriteNamedTemplate</code></li>
             <li><strong>APIs &amp; text:</strong> <code>WriteJSON</code>, <code>WriteText</code>, <code>WriteNoContent</code>, <code>Error</code></li>
             <li><strong>Binary &amp; files:</strong> <code>WriteBytes</code>, <code>Stream</code>, <code>WriteDownload</code>, <code>ServeSafeFile</code>, <code>ServeSafeFileFromRoot</code>, <code>FileServerRoot</code>, <code>FileServerFS</code></li>
             <li><strong>Redirects &amp; cookies:</strong> <code>Redirect</code>, <code>RedirectSameOrigin</code>, <code>RedirectAllowlistedHost</code>, <code>SetSecureCookie</code>, <code>SetOriginScopedCookie</code></li>
           </ul>
 
-          <h3>Servers, SecurityHeaders, Fetch Metadata &amp; Host Validation</h3>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">server_security.go</span></div>
 <pre><code><span class="tok-kw">import</span> (
@@ -240,27 +232,27 @@ srv := http.<span class="tok-fn">NewServerWithOptions</span>(
     http.<span class="tok-fn">WithAllowedHosts</span>(<span class="tok-str">"app.example.com"</span>, <span class="tok-str">"api.example.com"</span>),
 )
 
-<span class="tok-cm">// Use NewAPIServer(":8080", apiMux) for JSON-only APIs with tailored defaults.</span>
-<span class="tok-cm">// Access per-request CSP nonce inside handlers via http.CSPNonce(r.Context()).</span>
+<span class="tok-cm">// Use NewAPIServer(":8080", apiMux) for JSON-only APIs.</span>
+<span class="tok-cm">// Per-request CSP nonce: http.CSPNonce(r.Context()).</span>
 
-<span class="tok-cm">// SSRF-safe outbound HTTP client (blocks loopback, RFC1918, link-local, metadata IPs).</span>
+<span class="tok-cm">// SSRF-safe outbound client (blocks loopback, RFC1918, link-local, metadata IPs).</span>
 client := http.<span class="tok-fn">NewClient</span>()
 req, err := http.<span class="tok-fn">NewRequestWithContext</span>(ctx, http.MethodGet, url.<span class="tok-fn">FromConstant</span>(<span class="tok-str">"https://api.example.com/health"</span>), <span class="tok-kw">nil</span>)
 
-<span class="tok-cm">// Reverse proxy exposing only Rewrite (never deprecated Director) on SSRF-safe transport.</span>
+<span class="tok-cm">// Reverse proxy using Rewrite only (no Director) on SSRF-safe transport.</span>
 proxy := httputil.<span class="tok-fn">NewReverseProxy</span>(<span class="tok-kw">func</span>(pr *httputil.<span class="tok-ty">ProxyRequest</span>) {
     pr.<span class="tok-fn">SetXForwarded</span>()
 })</code></pre>
           </div>
           <p>
-            When internal traffic must reach a private CIDR, opt in explicitly with <code>client.AllowPrefixes(prefix)</code>. Cross-origin CSRF protection is available through Go 1.25's native <code>http.NewCrossOriginProtection()</code> and <code>http.ProtectHandler(mux)</code>.
+            Allow internal CIDRs explicitly with <code>client.AllowPrefixes(prefix)</code>. Cross-origin CSRF protection is exposed via <code>http.NewCrossOriginProtection()</code> and <code>http.ProtectHandler(mux)</code>.
           </p>
         </section>
 
         <section id="templates-urls">
           <h2>Templates &amp; URLs (<code>html/template</code>, <code>text/template</code>, <code>net/url</code>)</h2>
           <p>
-            <code>garden/html/template</code> separates <code>TrustedHTML</code>, <code>TrustedScript</code>, <code>TrustedStyle</code>, and <code>TrustedTemplate</code> into distinct types, and keeps <code>html/template.TrustedTemplate</code> incompatible with <code>text/template.TrustedTemplate</code> (which is strictly for non-HTML output).
+            <code>TrustedHTML</code>, <code>TrustedScript</code>, <code>TrustedStyle</code>, and <code>TrustedTemplate</code> are separate types, and <code>html/template.TrustedTemplate</code> is incompatible with <code>text/template.TrustedTemplate</code>.
           </p>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">templates_urls.go</span></div>
@@ -277,12 +269,12 @@ proxy := httputil.<span class="tok-fn">NewReverseProxy</span>(<span class="tok-k
 
 <span class="tok-kw">var</span> views = template.<span class="tok-fn">Must</span>(template.<span class="tok-fn">ParseFS</span>(tmplFS, <span class="tok-str">"templates/*.html"</span>))
 
-<span class="tok-cm">// Navigation URLs (TrustedURL) vs. active subresource URLs (TrustedResourceURL):</span>
+<span class="tok-cm">// Navigation URLs (TrustedURL) vs. active subresources (TrustedResourceURL):</span>
 navURL, err := url.<span class="tok-fn">ParseHTTPS</span>(userProvidedLink)          <span class="tok-cm">// rejects javascript:, data:, http:</span>
 relURL, err := url.<span class="tok-fn">SanitizeRelativePath</span>(nextParam)       <span class="tok-cm">// same-origin redirect only</span>
 scriptSrc, err := url.<span class="tok-fn">ResourceWithPathSegments</span>(<span class="tok-str">"https://cdn.example.com/js"</span>, bundleName)
 
-<span class="tok-cm">// Safe HTML fragment composition &amp; nonce-bearing script tags:</span>
+<span class="tok-cm">// HTML composition and nonce script tags:</span>
 tag, err := template.<span class="tok-fn">ScriptSrcWithNonce</span>(http.<span class="tok-fn">CSPNonce</span>(r.<span class="tok-fn">Context</span>()), scriptSrc)
 greeting := template.<span class="tok-fn">HTMLConcat</span>(
     template.<span class="tok-fn">HTMLFromConstant</span>(<span class="tok-str">"&lt;span&gt;"</span>),
@@ -293,9 +285,9 @@ greeting := template.<span class="tok-fn">HTMLConcat</span>(
         </section>
 
         <section id="files-exec-archives">
-          <h2>Filesystems, Subprocesses &amp; Archives</h2>
+          <h2>Files, Exec &amp; Archives</h2>
           <p>
-            Static paths use <code>os.TrustedPath</code>; dynamic user-influenced paths must go through a kernel-confined <code>os.Root</code> paired with <code>filepath.SafeRelJoin</code>. Subprocess execution requires <code>context.Context</code>, a constant <code>TrustedCommand</code>, minimal environments via <code>SetEnv</code>, and applies <code>exec.DefaultWaitDelay</code> (5s) automatically.
+            Static paths use <code>os.TrustedPath</code>; dynamic paths go through <code>os.Root</code> and <code>filepath.SafeRelJoin</code>. Subprocesses require a <code>context.Context</code>, constant <code>TrustedCommand</code>, explicit env via <code>SetEnv</code>, and apply <code>exec.DefaultWaitDelay</code> (5s).
           </p>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">files_exec_archives.go</span></div>
@@ -307,29 +299,26 @@ greeting := template.<span class="tok-fn">HTMLConcat</span>(
     <span class="tok-str">"github.com/empijei/garden/path/filepath"</span>
 )
 
-<span class="tok-cm">// 1. Root-confined reads with explicit byte cap:</span>
+<span class="tok-cm">// Root-confined read with byte cap:</span>
 root, err := os.<span class="tok-fn">OpenRoot</span>(os.<span class="tok-fn">PathFromConstant</span>(<span class="tok-str">"/var/app/data"</span>))
 <span class="tok-kw">defer</span> root.<span class="tok-fn">Close</span>()
 rel, err := filepath.<span class="tok-fn">SafeRelJoin</span>(tenantID, fileName)
 data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="tok-num">8</span>&lt;&lt;<span class="tok-num">20</span>)
 
-<span class="tok-cm">// 2. Safe subprocess execution (constant command + minimal explicit env):</span>
+<span class="tok-cm">// Subprocess with constant command and minimal env:</span>
 cmd := exec.<span class="tok-fn">CommandContext</span>(ctx, exec.<span class="tok-fn">NewCommand</span>(<span class="tok-str">"git"</span>), <span class="tok-str">"status"</span>, <span class="tok-str">"--short"</span>)
 cmd.<span class="tok-fn">SetDir</span>(os.<span class="tok-fn">PathFromConstant</span>(<span class="tok-str">"/srv/repo"</span>))
 err = cmd.<span class="tok-fn">SetEnv</span>(<span class="tok-kw">map</span>[<span class="tok-ty">string</span>]<span class="tok-ty">string</span>{<span class="tok-str">"LC_ALL"</span>: <span class="tok-str">"C"</span>})
 out, err := cmd.<span class="tok-fn">Output</span>()
 
-<span class="tok-cm">// 3. Hardened archive extraction &amp; decompression caps (Zip Slip + bomb defense):</span>
-err = zip.<span class="tok-fn">ExtractToRoot</span>(zipReader, root, zip.<span class="tok-ty">Limits</span>{}) <span class="tok-cm">// tar.ExtractToRoot works identically</span>
+<span class="tok-cm">// Bounded archive extraction and decompression (Zip Slip + bomb checks):</span>
+err = zip.<span class="tok-fn">ExtractToRoot</span>(zipReader, root, zip.<span class="tok-ty">Limits</span>{}) <span class="tok-cm">// tar.ExtractToRoot works the same way</span>
 gz, err := gzip.<span class="tok-fn">NewReader</span>(body) <span class="tok-cm">// DefaultMaxDecompressedBytes = 64 MiB (also flate &amp; zlib)</span></code></pre>
           </div>
         </section>
 
         <section id="crypto">
-          <h2>Cryptography &amp; TLS (<code>garden/crypto/*</code>)</h2>
-          <p>
-            Weak primitives and unauthenticated modes are omitted entirely, leaving only modern, misuse-resistant APIs:
-          </p>
+          <h2>Crypto &amp; TLS (<code>garden/crypto/*</code>)</h2>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">crypto_example.go</span></div>
 <pre><code><span class="tok-kw">import</span> (
@@ -342,16 +331,16 @@ gz, err := gzip.<span class="tok-fn">NewReader</span>(body) <span class="tok-cm"
     <span class="tok-str">"github.com/empijei/garden/crypto/x509"</span>
 )
 
-<span class="tok-cm">// TLS 1.3 default (no InsecureSkipVerify; call AllowTLS12() only if required).</span>
+<span class="tok-cm">// TLS 1.3 default (no InsecureSkipVerify; call AllowTLS12() if needed).</span>
 tlsCfg := tls.<span class="tok-fn">NewConfig</span>()
 tlsCfg.<span class="tok-fn">SetServerName</span>(<span class="tok-str">"api.example.com"</span>)
 
-<span class="tok-cm">// AES-GCM AEAD with random nonces prepended automatically (prevents nonce reuse).</span>
+<span class="tok-cm">// AES-GCM with random prepended nonces:</span>
 key, err := rand.<span class="tok-fn">Bytes</span>(<span class="tok-num">32</span>)
 ciphertext, err := cipher.<span class="tok-fn">SealAESGCM</span>(key, plaintext, aad)
 decrypted, err := cipher.<span class="tok-fn">OpenAESGCM</span>(key, ciphertext, aad)
 
-<span class="tok-cm">// RSA enforces MinKeyBits = 2048 (RecommendedKeyBits = 3072), OAEP &amp; PSS only.</span>
+<span class="tok-cm">// RSA: MinKeyBits = 2048 (RecommendedKeyBits = 3072), OAEP &amp; PSS only.</span>
 priv, err := rsa.<span class="tok-fn">GenerateKey</span>(rsa.RecommendedKeyBits)
 enc, err := rsa.<span class="tok-fn">EncryptOAEPSHA256</span>(&amp;priv.PublicKey, secret, <span class="tok-kw">nil</span>)
 _ = sha256.Size
@@ -362,10 +351,7 @@ _, err = x509.<span class="tok-fn">Verify</span>(cert, x509.<span class="tok-ty"
         </section>
 
         <section id="encoding-net-log">
-          <h2>Encoding, Mail, Flags &amp; Logging</h2>
-          <p>
-            Parsers enforce strict size, nesting, and count caps by default; loggers sanitize control characters/ANSI escapes and redact secrets across logs, <code>fmt</code>, and JSON:
-          </p>
+          <h2>Encoding, Mail, Flags &amp; Logs</h2>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">encoding_and_logging.go</span></div>
 <pre><code><span class="tok-kw">import</span> (
@@ -384,31 +370,31 @@ _, err = x509.<span class="tok-fn">Verify</span>(cert, x509.<span class="tok-ty"
 <span class="tok-cm">// Bounded JSON (10 MiB, DisallowUnknownFields, rejects trailing tokens).</span>
 err := json.<span class="tok-fn">Unmarshal</span>(body, &amp;payload)
 
-<span class="tok-cm">// Bounded XML (4 MiB, max depth 128, forbids DOCTYPE/ENTITY / Billion Laughs).</span>
+<span class="tok-cm">// Bounded XML (4 MiB, max depth 128, forbids DOCTYPE/ENTITY).</span>
 err = xml.<span class="tok-fn">Unmarshal</span>(xmlBody, &amp;doc)
 
-<span class="tok-cm">// CSV caps (10 MiB, 100k records) + automatic formula-injection neutralization on write.</span>
+<span class="tok-cm">// CSV caps (10 MiB, 100k records) + formula-injection neutralization on write.</span>
 csvWriter := csv.<span class="tok-fn">NewWriter</span>(buf)
-_ = csvWriter.<span class="tok-fn">Write</span>([]<span class="tok-ty">string</span>{<span class="tok-str">"=SUM(A1:A2)"</span>}) <span class="tok-cm">// neutralized safely</span>
+_ = csvWriter.<span class="tok-fn">Write</span>([]<span class="tok-ty">string</span>{<span class="tok-str">"=SUM(A1:A2)"</span>})
 
-<span class="tok-cm">// Bounded multipart uploads, CRLF-safe mail, and mandatory-TLS SSRF-safe SMTP.</span>
+<span class="tok-cm">// Bounded multipart, CRLF-safe mail, mandatory-TLS SSRF-safe SMTP.</span>
 mp := multipart.<span class="tok-fn">NewReader</span>(r, boundary)
 msg, err := mail.<span class="tok-fn">ReadMessage</span>(mailStream) <span class="tok-cm">// DefaultMaxMessageBytes = 10 MiB</span>
 err = smtp.<span class="tok-fn">SendMail</span>(ctx, <span class="tok-str">"smtp.example.com:465"</span>, tlsCfg, auth, from, to, rawMsg)
 
-<span class="tok-cm">// Safe CLI flags, constant regexes (or escaped literals), and constant format strings.</span>
+<span class="tok-cm">// Validated CLI flags, constant regexes (or escaped literals), constant format strings.</span>
 env := flag.<span class="tok-fn">SafeEnum</span>(<span class="tok-str">"env"</span>, <span class="tok-str">"prod"</span>, []<span class="tok-ty">string</span>{<span class="tok-str">"dev"</span>, <span class="tok-str">"staging"</span>, <span class="tok-str">"prod"</span>}, <span class="tok-str">"runtime environment"</span>)
 re := regexp.<span class="tok-fn">MustCompile</span>(regexp.<span class="tok-fn">FromConstant</span>(<span class="tok-str">`^[a-z0-9-]+$`</span>))
 label := fmt.<span class="tok-fn">Sprintf</span>(<span class="tok-str">"env=%s"</span>, env.<span class="tok-fn">String</span>())
 _ = mp; _ = msg; _ = re; _ = label
 
-<span class="tok-cm">// Log injection sanitization + Secret[T] auto-redaction in logs, fmt, and JSON.</span>
+<span class="tok-cm">// Log sanitization + Secret[T] redaction across logs, fmt, and JSON.</span>
 logger := slog.<span class="tok-fn">New</span>(slog.<span class="tok-fn">NewJSONHandler</span>(out, <span class="tok-kw">nil</span>))
 apiKey := slog.<span class="tok-fn">NewSecret</span>(rawAPIKey)
 logger.<span class="tok-fn">Info</span>(<span class="tok-str">"authenticated"</span>, slog.<span class="tok-fn">Any</span>(<span class="tok-str">"api_key"</span>, apiKey)) <span class="tok-cm">// logs "[REDACTED]"</span></code></pre>
           </div>
           <p>
-            Need to inspect every single package's invariants and GoDoc URL? Visit the <a href="packages.html"><strong>Packages &amp; Policy Matrix</strong></a>.
+            See <a href="packages.html">Packages</a> for the full list of packages and defaults.
           </p>
         </section>
       </article>
@@ -424,23 +410,23 @@ logger.<span class="tok-fn">Info</span>(<span class="tok-str">"authenticated"</s
             <img src="assets/favicon.svg" alt="" width="28" height="28" />
             <span>garden</span>
           </a>
-          <p>A hardened, zero-dependency replacement for the Go standard library targeting Go 1.25+.</p>
+          <p>Hardened, zero-dependency replacement for the Go standard library (Go 1.25+).</p>
         </div>
         <div class="footer-col">
-          <h4>Documentation</h4>
+          <h4>Docs</h4>
           <ul>
             <li><a href="index.html">Overview</a></li>
-            <li><a href="philosophy.html">Philosophy &amp; Security Model</a></li>
-            <li><a href="usage.html">Usage Cookbook</a></li>
-            <li><a href="adoption.html">Adoption &amp; CLI Reference</a></li>
-            <li><a href="packages.html">Packages &amp; Policy Matrix</a></li>
+            <li><a href="philosophy.html">Philosophy</a></li>
+            <li><a href="usage.html">Usage</a></li>
+            <li><a href="adoption.html">Adoption</a></li>
+            <li><a href="packages.html">Packages</a></li>
           </ul>
         </div>
         <div class="footer-col">
           <h4>Links</h4>
           <ul>
-            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
-            <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc (not yet online)</a></li>
+            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc (soon)</a></li>
             <li><a href="https://github.com/empijei/garden/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
             <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
           </ul>
@@ -449,15 +435,15 @@ logger.<span class="tok-fn">Info</span>(<span class="tok-str">"authenticated"</s
           <h4>Modules</h4>
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code> (Agent guides)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools" target="_blank" rel="noopener noreferrer"><code>garden/tools</code> (Go 1.26+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code></a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code></a></li>
           </ul>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>Licensed under the <a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a>.</span>
-        <span>Local docs tip: run <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code> until <code>pkg.go.dev</code> is live.</span>
+        <span>Apache License 2.0 (<a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>).</span>
+        <span>Local docs: <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code></span>
       </div>
     </div>
   </footer>
