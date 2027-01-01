@@ -3,104 +3,141 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>garden - Hardened Go Standard Library Replacement</title>
+  <title>garden — Hardened Go Standard Library</title>
   <meta name="description" content="garden (github.com/empijei/garden) is a hardened, zero-dependency replacement for the Go standard library." />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="index.html">
-        <img src="assets/favicon.svg" alt="" width="28" height="28" />
-        <span>garden</span>
-      </a>
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="icon-btn menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="docs-sidebar" aria-label="Toggle navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
 
-      <nav class="site-nav" aria-label="Primary">
-        <a class="nav-link" href="index.html" aria-current="page">Overview</a>
-        <a class="nav-link" href="philosophy.html">Philosophy</a>
-        <a class="nav-link" href="usage.html">Usage</a>
-        <a class="nav-link" href="adoption.html">Adoption</a>
-      </nav>
+        <a class="brand" href="index.html">
+          <img src="assets/favicon.svg" alt="" width="24" height="24" />
+          <span>garden</span>
+          <span class="brand-version">Go 1.25+</span>
+        </a>
 
-      <div class="header-links">
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="index.html" aria-current="page">Overview</a>
+          <a class="nav-link" href="philosophy.html">Philosophy</a>
+          <a class="nav-link" href="usage.html">Usage</a>
+          <a class="nav-link" href="adoption.html">Adoption</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
         <a class="header-link" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a class="header-link" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev">GoDoc</a>
-      </div>
-
-      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <line x1="4" y1="7" x2="20" y2="7" />
-          <line x1="4" y1="12" x2="20" y2="12" />
-          <line x1="4" y1="17" x2="20" y2="17" />
-        </svg>
-      </button>
-    </div>
-
-    <div class="mobile-nav" id="mobile-nav" data-mobile-nav>
-      <div class="mobile-nav-links">
-        <a class="nav-link" href="index.html" aria-current="page">Overview</a>
-        <a class="nav-link" href="philosophy.html">Philosophy</a>
-        <a class="nav-link" href="usage.html">Usage</a>
-        <a class="nav-link" href="adoption.html">Adoption</a>
-      </div>
-      <div class="mobile-nav-actions">
-        <a class="header-link" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a class="header-link" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc</a>
+        <button class="icon-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="Switch color theme" title="Switch color theme">
+          <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+          <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <line x1="12" y1="2" x2="12" y2="4" />
+            <line x1="12" y1="20" x2="12" y2="22" />
+            <line x1="4.93" y1="4.93" x2="6.34" y2="6.34" />
+            <line x1="17.66" y1="17.66" x2="19.07" y2="19.07" />
+            <line x1="2" y1="12" x2="4" y2="12" />
+            <line x1="20" y1="12" x2="22" y2="12" />
+            <line x1="4.93" y1="19.07" x2="6.34" y2="17.66" />
+            <line x1="17.66" y1="6.34" x2="19.07" y2="4.93" />
+          </svg>
+        </button>
       </div>
     </div>
   </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="container">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1>garden</h1>
-            <p class="hero-subtitle">A hardened, zero-dependency replacement for the Go standard library.</p>
-            <p class="hero-pun">Mirrors the Go stdlib layout, enforces compile-time safe types on injection sinks, and includes a linter to keep unsafe APIs out.</p>
-            <div class="btn-row">
-              <a class="btn btn-primary" href="adoption.html">Get Started</a>
-              <a class="btn btn-secondary" href="usage.html">Examples</a>
+  <div class="sidebar-backdrop" data-sidebar-backdrop></div>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" data-sidebar aria-label="Documentation navigation">
+      <div>
+        <div class="sidebar-group-title">Documentation</div>
+        <ul class="sidebar-nav">
+          <li><a href="index.html" aria-current="page">Overview</a></li>
+          <li><a href="philosophy.html">Philosophy</a></li>
+          <li><a href="usage.html">Usage Examples</a></li>
+          <li><a href="adoption.html">Migrating a Repo</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="sidebar-group-title">On this page</div>
+        <ul class="toc-list">
+          <li><a href="#safety-showcase">Compile-Time Checks</a></li>
+          <li><a href="#invariants">Core Design</a></li>
+          <li><a href="#quick-install">Install &amp; Imports</a></li>
+          <li><a href="#ratchet-path">Incremental Adoption</a></li>
+          <li><a href="#tiers">Package Coverage</a></li>
+        </ul>
+      </div>
+
+      <div class="sidebar-meta">
+        <div><code>github.com/empijei/garden</code></div>
+        <div>Zero external dependencies · Apache-2.0</div>
+      </div>
+    </aside>
+
+    <div class="docs-main">
+      <main id="main" class="docs-content">
+        <div class="page-header">
+          <h1>garden</h1>
+          <p class="lead">
+            A hardened, zero-dependency replacement for the Go standard library. Mirrors the stdlib import layout, requires compile-time constants on injection sinks, and ships <code>gardenlint</code> to keep unsafe APIs out.
+          </p>
+          <div class="action-row">
+            <a class="btn btn-primary" href="adoption.html">Adoption Guide</a>
+            <a class="btn btn-secondary" href="usage.html">Usage Examples</a>
+            <div class="install-bar">
+              <code>go get github.com/empijei/garden</code>
+              <button class="copy-btn" type="button" data-copy="go get github.com/empijei/garden" aria-label="Copy go get command">Copy</button>
             </div>
           </div>
-
-          <figure class="hero-media">
-            <img src="assets/garden-hero.jpg" alt="Go gophers tending a garden behind a white picket fence" width="1408" height="768" />
-          </figure>
         </div>
-      </div>
-    </section>
 
-    <section class="section" id="safety-showcase">
-      <div class="container">
-        <div class="section-heading">
+        <section class="docs-section" id="safety-showcase">
           <h2>Catch injection bugs at compile time</h2>
-          <p>Dynamic SQL strings, raw HTTP writes, and untrusted file paths fail to compile or fail <code>gardenlint</code>.</p>
-        </div>
+          <p>
+            Dynamic SQL strings, raw HTTP writes, and untrusted file paths fail to compile or fail <code>gardenlint</code> before code reaches review.
+          </p>
 
-        <div data-tabs>
-          <div class="tab-bar" role="tablist" aria-label="Safety comparison examples">
-            <button class="tab-btn" type="button" role="tab" id="tab-sql" aria-controls="panel-sql" aria-selected="true">SQL Injection</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-http" aria-controls="panel-http" aria-selected="false">HTTP &amp; XSS</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-fs" aria-controls="panel-fs" aria-selected="false">Path Traversal</button>
-          </div>
+          <div data-tabs>
+            <div class="tab-bar" role="tablist" aria-label="Safety comparison examples">
+              <button class="tab-btn" type="button" role="tab" id="tab-sql" aria-controls="panel-sql" aria-selected="true">SQL Injection</button>
+              <button class="tab-btn" type="button" role="tab" id="tab-http" aria-controls="panel-http" aria-selected="false">HTTP &amp; XSS</button>
+              <button class="tab-btn" type="button" role="tab" id="tab-fs" aria-controls="panel-fs" aria-selected="false">Path Traversal</button>
+            </div>
 
-          <div id="panel-sql" role="tabpanel" aria-labelledby="tab-sql">
-            <div class="compare-grid">
-              <div>
-                <p class="code-label is-bad">Fails to compile: dynamic SQL string</p>
+            <div id="panel-sql" role="tabpanel" aria-labelledby="tab-sql">
+              <div class="compare-grid">
+                <div class="code-panel">
+                  <div class="code-panel-head is-bad">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" /></svg>
+                    <span>Fails to compile: dynamic SQL string</span>
+                  </div>
 <pre><code>query := <span class="tok-str">"SELECT id FROM users WHERE email = '"</span> + email + <span class="tok-str">"'"</span>
 db.QueryRowContext(ctx, sql.<span class="tok-fn">New</span>(query))
-<span class="tok-err">// cannot use query (variable of type string) as stringConstant</span></code></pre>
-              </div>
-              <div>
-                <p class="code-label is-good">Compiles: parameterized constant</p>
+<span class="tok-err">// cannot use query (variable of type string)</span>
+<span class="tok-err">// as stringConstant</span></code></pre>
+                </div>
+
+                <div class="code-panel">
+                  <div class="code-panel-head is-good">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                    <span>Compiles: parameterized constant</span>
+                  </div>
 <pre><code>q := sql.<span class="tok-fn">New</span>(<span class="tok-str">"SELECT id FROM users WHERE email = ?"</span>)
 row := db.<span class="tok-fn">QueryRowContext</span>(ctx, q, email)
 
@@ -108,235 +145,209 @@ where := sql.<span class="tok-fn">Join</span>([]sql.<span class="tok-ty">Trusted
     sql.<span class="tok-fn">New</span>(<span class="tok-str">"active = 1"</span>),
     sql.<span class="tok-fn">New</span>(<span class="tok-str">"role = ?"</span>),
 }, sql.<span class="tok-fn">New</span>(<span class="tok-str">" AND "</span>))</code></pre>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div id="panel-http" role="tabpanel" aria-labelledby="tab-http" class="is-hidden">
-            <div class="compare-grid">
-              <div>
-                <p class="code-label is-bad">Flagged by gardenlint: raw ResponseWriter write</p>
+            <div id="panel-http" role="tabpanel" aria-labelledby="tab-http" class="is-hidden">
+              <div class="compare-grid">
+                <div class="code-panel">
+                  <div class="code-panel-head is-bad">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" /></svg>
+                    <span>Flagged by gardenlint: raw ResponseWriter write</span>
+                  </div>
 <pre><code><span class="tok-kw">func</span> handler(w http.<span class="tok-ty">ResponseWriter</span>, r *http.<span class="tok-ty">Request</span>) {
     fmt.<span class="tok-fn">Fprintf</span>(w, <span class="tok-str">"&lt;h1&gt;Hello %s&lt;/h1&gt;"</span>, r.URL.Query().<span class="tok-fn">Get</span>(<span class="tok-str">"name"</span>))
     <span class="tok-err">// banned: raw write to http.ResponseWriter</span>
 }</code></pre>
-              </div>
-              <div>
-                <p class="code-label is-good">Safe: typed response helper</p>
+                </div>
+
+                <div class="code-panel">
+                  <div class="code-panel-head is-good">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                    <span>Safe: typed response helper</span>
+                  </div>
 <pre><code><span class="tok-kw">func</span> handler(w http.<span class="tok-ty">ResponseWriter</span>, r *http.<span class="tok-ty">Request</span>) {
     data := <span class="tok-kw">struct</span>{ Name <span class="tok-ty">string</span> }{Name: r.URL.Query().<span class="tok-fn">Get</span>(<span class="tok-str">"name"</span>)}
     _ = http.<span class="tok-fn">WriteTemplate</span>(w, http.StatusOK, pageTmpl, data)
 }</code></pre>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div id="panel-fs" role="tabpanel" aria-labelledby="tab-fs" class="is-hidden">
-            <div class="compare-grid">
-              <div>
-                <p class="code-label is-bad">Fails to compile: untrusted path string</p>
+            <div id="panel-fs" role="tabpanel" aria-labelledby="tab-fs" class="is-hidden">
+              <div class="compare-grid">
+                <div class="code-panel">
+                  <div class="code-panel-head is-bad">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12" /><line x1="12" y1="4" x2="4" y2="12" /></svg>
+                    <span>Fails to compile: untrusted path string</span>
+                  </div>
 <pre><code>name := r.URL.Query().<span class="tok-fn">Get</span>(<span class="tok-str">"file"</span>)
 data, err := os.<span class="tok-fn">ReadFile</span>(name)
-<span class="tok-err">// cannot use name (variable of type string) as os.TrustedPath</span></code></pre>
-              </div>
-              <div>
-                <p class="code-label is-good">Safe: os.Root confinement</p>
+<span class="tok-err">// cannot use name (variable of type string)</span>
+<span class="tok-err">// as os.TrustedPath</span></code></pre>
+                </div>
+
+                <div class="code-panel">
+                  <div class="code-panel-head is-good">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+                    <span>Safe: os.Root confinement</span>
+                  </div>
 <pre><code>root, err := os.<span class="tok-fn">OpenRoot</span>(os.<span class="tok-fn">PathFromConstant</span>(<span class="tok-str">"/srv/uploads"</span>))
 <span class="tok-kw">defer</span> root.<span class="tok-fn">Close</span>()
 
 rel, err := filepath.<span class="tok-fn">SafeRelJoin</span>(userID, fileName)
 data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="tok-num">4</span>&lt;&lt;<span class="tok-num">20</span>)</code></pre>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <section class="section section-alt" id="invariants">
-      <div class="container">
-        <div class="section-split">
-          <div class="section-heading">
-            <h2>Core design</h2>
-            <p>Four rules inspired by <code>safesql</code>.</p>
-            <p style="margin-top: 10px;"><a href="philosophy.html">Philosophy &rarr;</a></p>
+        <section class="docs-section" id="invariants">
+          <h2>Core design</h2>
+          <p>
+            Four rules inspired by <a href="https://github.com/google/go-safeweb/tree/master/safesql" target="_blank" rel="noopener noreferrer"><code>safesql</code></a>. Read the full rationale in <a href="philosophy.html">Philosophy</a>.
+          </p>
+
+          <div class="spec-grid">
+            <div class="spec-item">
+              <h3>1. Compile-Time Constants</h3>
+              <p>Sensitive sinks require compile-time string constants and sealed types (<code>TrustedSQL</code>, <code>TrustedHTML</code>, <code>TrustedURL</code>, <code>TrustedPath</code>, <code>TrustedCommand</code>, <code>TrustedRegex</code>).</p>
+              <a class="spec-link" href="philosophy.html#trust-boundaries">Trust boundaries &rarr;</a>
+            </div>
+
+            <div class="spec-item">
+              <h3>2. Separate Escape Hatches</h3>
+              <p>Migration debt goes in <code>legacyconversions</code>; audited runtime strings go in <code>uncheckedconversions</code> so both are easy to grep and gate in <code>CODEOWNERS</code>.</p>
+              <a class="spec-link" href="philosophy.html#escape-hatches">Escape hatches &rarr;</a>
+            </div>
+
+            <div class="spec-item">
+              <h3>3. Safer Defaults</h3>
+              <p>Drops broken crypto, <code>DefaultServeMux</code>, <code>DefaultClient</code>, and <code>encoding/gob</code>. Adds timeouts, SSRF blocking, TLS 1.3, <code>os.Root</code>, and <code>SecurityHeaders</code>.</p>
+              <a class="spec-link" href="philosophy.html#surface-reduction">Safer defaults &rarr;</a>
+            </div>
+
+            <div class="spec-item">
+              <h3>4. Static Checks</h3>
+              <p><code>gardenlint</code> bans unsafe stdlib imports, blocks <code>~string</code> generic smuggling, and forbids raw <code>http.ResponseWriter</code> writes.</p>
+              <a class="spec-link" href="philosophy.html#static-enforcement">Static enforcement &rarr;</a>
+            </div>
           </div>
-          <figure class="story-figure">
-            <img src="assets/garden-fence.jpg" alt="Go gopher holding a seed packet inside a padlocked garden fence" width="1408" height="768" />
-          </figure>
-        </div>
+        </section>
 
-        <div class="grid-4">
-          <article class="card">
-            <h3>1. Compile-Time Constants</h3>
-            <p>Sensitive sinks require compile-time string constants and sealed types (<code>TrustedSQL</code>, <code>TrustedHTML</code>, <code>TrustedURL</code>, <code>TrustedPath</code>, <code>TrustedCommand</code>, <code>TrustedRegex</code>).</p>
-            <a class="card-footer-link" href="philosophy.html#trust-boundaries">Details &rarr;</a>
-          </article>
-
-          <article class="card">
-            <h3>2. Separate Escape Hatches</h3>
-            <p>Migration debt goes in <code>legacyconversions</code>; audited runtime strings go in <code>uncheckedconversions</code>.</p>
-            <a class="card-footer-link" href="philosophy.html#escape-hatches">Details &rarr;</a>
-          </article>
-
-          <article class="card">
-            <h3>3. Safer Defaults</h3>
-            <p>Drops broken crypto, <code>DefaultServeMux</code>, <code>DefaultClient</code>, and <code>encoding/gob</code>. Adds timeouts, SSRF blocking, TLS 1.3, <code>os.Root</code>, and <code>SecurityHeaders</code>.</p>
-            <a class="card-footer-link" href="philosophy.html#surface-reduction">Details &rarr;</a>
-          </article>
-
-          <article class="card">
-            <h3>4. Static Checks</h3>
-            <p><code>gardenlint</code> bans unsafe stdlib imports, blocks <code>~string</code> generic smuggling, and forbids raw <code>http.ResponseWriter</code> writes.</p>
-            <a class="card-footer-link" href="philosophy.html#static-enforcement">Details &rarr;</a>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="quick-install">
-      <div class="container">
-        <div class="grid-2" style="align-items: center; gap: 32px;">
-          <div>
-            <h2 style="margin-top: 0; border-bottom: none; padding-bottom: 0;">Zero dependencies</h2>
-            <p><code>github.com/empijei/garden</code> wraps the Go 1.25+ stdlib directly. CLI tools live in a separate <code>tools/</code> module.</p>
-            <p><a href="usage.html">Usage examples &rarr;</a></p>
-          </div>
-          <div>
-<pre><code>go get github.com/empijei/garden</code></pre>
+        <section class="docs-section" id="quick-install">
+          <h2>Install &amp; imports</h2>
+          <p>
+            <code>github.com/empijei/garden</code> wraps the Go 1.25+ standard library directly with zero external dependencies. CLI tools live in a separate <code>tools/</code> module (Go 1.26+).
+          </p>
 <pre><code><span class="tok-kw">import</span> (
     <span class="tok-str">"github.com/empijei/garden/database/sql"</span>
     <span class="tok-str">"github.com/empijei/garden/html/template"</span>
     <span class="tok-str">"github.com/empijei/garden/net/http"</span>
     <span class="tok-str">"github.com/empijei/garden/os"</span>
 )</code></pre>
-          </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <section class="section section-alt" id="ratchet-path">
-      <div class="container">
-        <div class="section-split">
-          <figure class="story-figure">
-            <img src="assets/garden-tending.jpg" alt="Two Go gophers inspecting pots and pruning weeds in a garden" width="1408" height="768" />
-          </figure>
-          <div class="section-heading">
-            <h2>Incremental adoption</h2>
-            <p>Compile on day 1, block regressions in CI, and clean up legacy sites over time.</p>
-            <p style="margin-top: 10px;"><a href="adoption.html">Adoption guide &rarr;</a></p>
-          </div>
-        </div>
+        <section class="docs-section" id="ratchet-path">
+          <h2>Incremental adoption</h2>
+          <p>
+            Compile on day 1, block regressions in CI, and burn down legacy sites package by package. See the full <a href="adoption.html">Adoption guide</a>.
+          </p>
 
-        <div class="ratchet-flow">
-          <div class="ratchet-step">
-            <span class="meta-label">Step 1</span>
-            <h3>Rewrite</h3>
-            <p><code>gardenmigrate rewrite -write .</code> swaps imports and wraps dynamic sites in <code>legacyconversions</code>.</p>
-          </div>
-          <div class="ratchet-step">
-            <span class="meta-label">Step 2</span>
-            <h3>Baseline</h3>
-            <p>Run <code>go test -race ./...</code> and save existing sites to <code>.garden-baseline.json</code>.</p>
-          </div>
-          <div class="ratchet-step">
-            <span class="meta-label">Step 3</span>
-            <h3>CI Gates</h3>
-            <p>Enable <code>gardenlint -baseline</code>, <code>gardenreview</code>, and <code>CODEOWNERS</code>.</p>
-          </div>
-          <div class="ratchet-step">
-            <span class="meta-label">Step 4</span>
-            <h3>Burn Down</h3>
-            <p>Refactor one package per PR until <code>legacy_count</code> hits <code>0</code>.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+          <ol class="ratchet-list">
+            <li>
+              <h3>Rewrite</h3>
+              <p><code>gardenmigrate rewrite -write .</code> swaps imports and wraps dynamic sites in <code>legacyconversions</code>.</p>
+            </li>
+            <li>
+              <h3>Baseline</h3>
+              <p>Run <code>go test -race ./...</code> and save existing sites to <code>.garden-baseline.json</code>.</p>
+            </li>
+            <li>
+              <h3>CI Gates</h3>
+              <p>Enable <code>gardenlint -baseline</code>, <code>gardenreview</code>, and <code>CODEOWNERS</code>.</p>
+            </li>
+            <li>
+              <h3>Burn Down</h3>
+              <p>Refactor one package per PR until <code>legacy_count</code> hits <code>0</code>.</p>
+            </li>
+          </ol>
+        </section>
 
-    <section class="section" id="tiers">
-      <div class="container">
-        <div class="section-heading">
-          <h2>Packages</h2>
-          <p>Browse all packages on <a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a> or inspect locally with <code>go doc</code>.</p>
-        </div>
+        <section class="docs-section" id="tiers">
+          <h2>Package coverage</h2>
+          <p>
+            Browse all packages on <a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a> or inspect locally with <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code>.
+          </p>
 
-        <div class="grid-2">
-          <div class="card">
-            <span class="meta-label">Tier 1</span>
-            <h3>Injection &amp; Execution</h3>
-            <p><code>database/sql</code>, <code>os/exec</code>, <code>net/http</code>, <code>net/http/httputil</code>, <code>net/http/pprof</code>, <code>html</code>, <code>html/template</code>, <code>text/template</code></p>
-            <p style="font-size: 0.9rem; color: var(--ink-muted);">SQLi, command/env injection, XSS, SSTI, CSRF, SSRF, open redirects, Slowloris, clickjacking, exposed pprof.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tier</th>
+                  <th>Packages</th>
+                  <th>Threats Mitigated</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>1. Injection &amp; Execution</strong></td>
+                  <td><code>database/sql</code>, <code>os/exec</code>, <code>net/http</code>, <code>net/http/httputil</code>, <code>net/http/pprof</code>, <code>html</code>, <code>html/template</code>, <code>text/template</code></td>
+                  <td>SQLi, command/env injection, XSS, SSTI, CSRF, SSRF, open redirects, Slowloris, clickjacking, exposed pprof.</td>
+                </tr>
+                <tr>
+                  <td><strong>2. Crypto, TLS &amp; Random</strong></td>
+                  <td><code>crypto/tls</code>, <code>crypto/cipher</code>, <code>crypto/rsa</code>, <code>crypto/x509</code>, <code>crypto/rand</code></td>
+                  <td>TLS 1.3 default (1.2 AEAD floor), no <code>InsecureSkipVerify</code>, AEAD-only ciphers, RSA-2048+ OAEP/PSS, strong X.509 checks.</td>
+                </tr>
+                <tr>
+                  <td><strong>3. Files, Archives &amp; Encoding</strong></td>
+                  <td><code>os</code>, <code>path/filepath</code>, <code>archive/zip</code>, <code>archive/tar</code>, <code>compress/gzip</code>, <code>compress/flate</code>, <code>compress/zlib</code>, <code>encoding/json</code>, <code>encoding/xml</code>, <code>encoding/csv</code>, <code>mime/multipart</code></td>
+                  <td><code>os.Root</code> confinement, Zip Slip checks, 64 MiB decompression caps, bounded JSON/XML/CSV/multipart parsing, CSV formula neutralization.</td>
+                </tr>
+                <tr>
+                  <td><strong>4. Net, Parsing &amp; Logging</strong></td>
+                  <td><code>net</code>, <code>net/url</code>, <code>net/mail</code>, <code>net/smtp</code>, <code>regexp</code>, <code>fmt</code>, <code>flag</code>, <code>log/slog</code></td>
+                  <td>SSRF-blocking dialers, scheme-allowlisted URLs, CRLF-safe mail/TLS SMTP, constant regex &amp; format strings, validated flags, log sanitization, <code>Secret[T]</code>.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
+        </section>
 
-          <div class="card">
-            <span class="meta-label">Tier 2</span>
-            <h3>Crypto, TLS &amp; Random</h3>
-            <p><code>crypto/tls</code>, <code>crypto/cipher</code>, <code>crypto/rsa</code>, <code>crypto/x509</code>, <code>crypto/rand</code></p>
-            <p style="font-size: 0.9rem; color: var(--ink-muted);">TLS 1.3 default (1.2 AEAD floor), no <code>InsecureSkipVerify</code>, AEAD-only ciphers, RSA-2048+ OAEP/PSS, strong X.509 checks.</p>
-          </div>
-
-          <div class="card">
-            <span class="meta-label">Tier 3</span>
-            <h3>Files, Archives &amp; Encoding</h3>
-            <p><code>os</code>, <code>path/filepath</code>, <code>archive/zip</code>, <code>archive/tar</code>, <code>compress/gzip</code>, <code>compress/flate</code>, <code>compress/zlib</code>, <code>encoding/json</code>, <code>encoding/xml</code>, <code>encoding/csv</code>, <code>mime/multipart</code></p>
-            <p style="font-size: 0.9rem; color: var(--ink-muted);"><code>os.Root</code> confinement, Zip Slip checks, 64 MiB decompression caps, bounded JSON/XML/CSV/multipart parsing, CSV formula neutralization.</p>
-          </div>
-
-          <div class="card">
-            <span class="meta-label">Tier 4</span>
-            <h3>Net, Parsing, Flags &amp; Logging</h3>
-            <p><code>net</code>, <code>net/url</code>, <code>net/mail</code>, <code>net/smtp</code>, <code>regexp</code>, <code>fmt</code>, <code>flag</code>, <code>log/slog</code></p>
-            <p style="font-size: 0.9rem; color: var(--ink-muted);">SSRF-blocking dialers, scheme-allowlisted URLs, CRLF-safe mail/TLS SMTP, constant regex &amp; format strings, validated flags, log sanitization, <code>Secret[T]</code>.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container">
-      <img class="footer-gopher" src="assets/gopher-peek.svg" alt="" width="120" height="72" aria-hidden="true" />
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="index.html">
-            <img src="assets/favicon.svg" alt="" width="28" height="28" />
-            <span>garden</span>
+        <nav class="page-pager" aria-label="Pagination">
+          <a class="pager-link is-next" href="philosophy.html">
+            <span class="pager-dir">Next</span>
+            <span class="pager-title">Philosophy &rarr;</span>
           </a>
-          <p>Hardened, zero-dependency replacement for the Go standard library (Go 1.25+).</p>
+        </nav>
+      </main>
+
+      <footer class="site-footer">
+        <img class="footer-gopher" src="assets/gopher-peek.svg" alt="" width="92" height="55" aria-hidden="true" />
+        <div class="footer-inner">
+          <div class="footer-row">
+            <a class="brand" href="index.html">
+              <img src="assets/favicon.svg" alt="" width="22" height="22" />
+              <span>garden</span>
+            </a>
+            <div class="footer-links">
+              <a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc</a>
+              <a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a>
+              <a href="https://github.com/empijei/garden/tree/main/tools" target="_blank" rel="noopener noreferrer">garden/tools</a>
+            </div>
+          </div>
+          <div class="footer-meta">
+            <span>Apache License 2.0 (<a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>)</span>
+            <span>Local docs: <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code></span>
+          </div>
         </div>
-        <div class="footer-col">
-          <h4>Docs</h4>
-          <ul>
-            <li><a href="index.html">Overview</a></li>
-            <li><a href="philosophy.html">Philosophy</a></li>
-            <li><a href="usage.html">Usage</a></li>
-            <li><a href="adoption.html">Adoption</a></li>
-          </ul>
-        </div>
-        <div class="footer-col">
-          <h4>Links</h4>
-          <ul>
-            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-            <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc</a></li>
-            <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
-          </ul>
-        </div>
-        <div class="footer-col">
-          <h4>Modules</h4>
-          <ul>
-            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools" target="_blank" rel="noopener noreferrer"><code>garden/tools</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code></a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code></a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>Apache License 2.0 (<a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>).</span>
-        <span>Local docs: <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code></span>
-      </div>
+      </footer>
     </div>
-  </footer>
+  </div>
 
   <script src="app.js"></script>
 </body>
