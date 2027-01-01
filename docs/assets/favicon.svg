@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="garden logo">
+  <rect width="64" height="64" rx="16" fill="#2f6b47"/>
+  <!-- Shield / garden fence silhouette -->
+  <path d="M16 26v21c0 2.2 1.8 4 4 4h24c2.2 0 4-1.8 4-4V26" fill="#fbf8f1" fill-opacity="0.14"/>
+  <!-- Picket fence bars -->
+  <path d="M19 49V29l4-5 4 5v20z" fill="#fbf8f1"/>
+  <path d="M28 49V24l4-5 4 5v25z" fill="#fbf8f1"/>
+  <path d="M37 49V29l4-5 4 5v20z" fill="#fbf8f1"/>
+  <!-- Cross rails -->
+  <rect x="15" y="34" width="34" height="4" rx="2" fill="#e8f3f9"/>
+  <rect x="15" y="42" width="34" height="4" rx="2" fill="#e8f3f9"/>
+  <!-- Sprouting leaf accent in gopher sky blue -->
+  <path d="M32 18c0-5.5 4.2-9 9.5-9 0 5.3-3.8 9-9.5 9z" fill="#7fc4e8"/>
+  <path d="M32 18c0-4.2-3.1-7-7-7 0 4 3 7 7 7z" fill="#b7e1c4"/>
+</svg>

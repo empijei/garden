@@ -23,6 +23,8 @@ var (
 	Println  = stdfmt.Println
 	Sprint   = stdfmt.Sprint
 	Sprintln = stdfmt.Sprintln
+	Append   = stdfmt.Append
+	Appendln = stdfmt.Appendln
 	Fprint   = stdfmt.Fprint
 	Fprintln = stdfmt.Fprintln
 	Scan     = stdfmt.Scan
@@ -55,4 +57,12 @@ func Sscanf(str string, format stringConstant, a ...any) (n int, err error) {
 
 func Fscanf(r io.Reader, format stringConstant, a ...any) (n int, err error) {
 	return stdfmt.Fscanf(r, string(format), a...)
+}
+
+func Scanf(format stringConstant, a ...any) (n int, err error) {
+	return stdfmt.Scanf(string(format), a...)
+}
+
+func Appendf(b []byte, format stringConstant, a ...any) []byte {
+	return stdfmt.Appendf(b, string(format), a...)
 }

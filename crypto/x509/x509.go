@@ -66,7 +66,8 @@ func IsWeakSignatureAlgorithm(alg SignatureAlgorithm) bool {
 }
 
 // Verify verifies cert against opts after rejecting weak signature algorithms
-// and undersized RSA public keys (< 2048 bits).
+// and undersized RSA public keys (< 2048 bits) on the leaf and every
+// intermediate certificate in each verified chain.
 func Verify(cert *Certificate, opts VerifyOptions) ([][]*Certificate, error) {
 	if cert == nil {
 		return nil, errors.New("garden/crypto/x509: nil certificate")
@@ -77,7 +78,43 @@ func Verify(cert *Certificate, opts VerifyOptions) ([][]*Certificate, error) {
 	if pub, ok := cert.PublicKey.(*rsa.PublicKey); ok && pub.N.BitLen() < 2048 {
 		return nil, fmt.Errorf("garden/crypto/x509: RSA key size %d bits is below minimum 2048", pub.N.BitLen())
 	}
-	return cert.Verify(opts)
+	chains, err := cert.Verify(opts)
+	if err != nil {
+		return nil, err
+	}
+	validChains := make([][]*Certificate, 0, len(chains))
+	var firstErr error
+	for _, chain := range chains {
+		chainErr := validateChain(chain)
+		if chainErr == nil {
+			validChains = append(validChains, chain)
+		} else if firstErr == nil {
+			firstErr = chainErr
+		}
+	}
+	if len(validChains) == 0 {
+		return nil, firstErr
+	}
+	return validChains, nil
+}
+
+func validateChain(chain []*Certificate) error {
+	// Check leaf and all intermediates (excluding self-signed trust anchor at the end
+	// when len(chain) > 1, since legacy root CAs may carry SHA-1 self-signatures).
+	limit := len(chain)
+	if limit > 1 {
+		limit--
+	}
+	for i := 0; i < limit; i++ {
+		c := chain[i]
+		if IsWeakSignatureAlgorithm(c.SignatureAlgorithm) {
+			return fmt.Errorf("garden/crypto/x509: chain cert %q uses weak signature algorithm %v", c.Subject.CommonName, c.SignatureAlgorithm)
+		}
+		if pub, ok := c.PublicKey.(*rsa.PublicKey); ok && pub.N.BitLen() < 2048 {
+			return fmt.Errorf("garden/crypto/x509: chain cert %q RSA key size %d bits is below minimum 2048", c.Subject.CommonName, pub.N.BitLen())
+		}
+	}
+	return nil
 }
 
 // CreateCertificate creates a certificate using crypto/rand.Reader after
@@ -91,6 +128,9 @@ func CreateCertificate(template, parent *Certificate, pub, priv any) ([]byte, er
 	}
 	if rpub, ok := pub.(*rsa.PublicKey); ok && rpub.N.BitLen() < 2048 {
 		return nil, fmt.Errorf("garden/crypto/x509: RSA key size %d bits is below minimum 2048", rpub.N.BitLen())
+	}
+	if rpriv, ok := priv.(*rsa.PrivateKey); ok && rpriv.N.BitLen() < 2048 {
+		return nil, fmt.Errorf("garden/crypto/x509: RSA signing key size %d bits is below minimum 2048", rpriv.N.BitLen())
 	}
 	return stdx509.CreateCertificate(rand.Reader, template, parent, pub, priv)
 }

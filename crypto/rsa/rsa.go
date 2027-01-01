@@ -54,16 +54,34 @@ func GenerateKey(bits int) (*PrivateKey, error) {
 	return stdrsa.GenerateKey(rand.Reader, bits)
 }
 
-// EncryptOAEP encrypts msg with RSA-OAEP, rejecting keys smaller than MinKeyBits.
+func checkOAEPQuality(h hash.Hash) error {
+	if h == nil {
+		return errors.New("garden/crypto/rsa: nil hash")
+	}
+	if h.Size() < 32 {
+		return fmt.Errorf("garden/crypto/rsa: OAEP hash size %d bytes is below minimum 32 (use SHA-256 or stronger)", h.Size())
+	}
+	return nil
+}
+
+// EncryptOAEP encrypts msg with RSA-OAEP, rejecting keys smaller than MinKeyBits
+// and hashes weaker than 256 bits.
 func EncryptOAEP(h hash.Hash, pub *PublicKey, msg, label []byte) ([]byte, error) {
+	if err := checkOAEPQuality(h); err != nil {
+		return nil, err
+	}
 	if err := checkKeySize(pub); err != nil {
 		return nil, err
 	}
 	return stdrsa.EncryptOAEP(h, rand.Reader, pub, msg, label)
 }
 
-// DecryptOAEP decrypts ciphertext with RSA-OAEP, rejecting keys smaller than MinKeyBits.
+// DecryptOAEP decrypts ciphertext with RSA-OAEP, rejecting keys smaller than MinKeyBits
+// and hashes weaker than 256 bits.
 func DecryptOAEP(h hash.Hash, priv *PrivateKey, ciphertext, label []byte) ([]byte, error) {
+	if err := checkOAEPQuality(h); err != nil {
+		return nil, err
+	}
 	if priv == nil {
 		return nil, errors.New("garden/crypto/rsa: nil private key")
 	}

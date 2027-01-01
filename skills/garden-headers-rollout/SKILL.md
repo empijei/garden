@@ -25,9 +25,11 @@ Use this skill to deploy `garden/net/http`'s `SecurityHeaders` middleware withou
    - This emits `Content-Security-Policy-Report-Only`, `Cross-Origin-Opener-Policy-Report-Only`, `Cross-Origin-Embedder-Policy-Report-Only`, and `Reporting-Endpoints` while letting traffic continue unimpeded.
 3. **Triage collected reports**
    - Group violations by `(type, effective_directive, blocked_origin)` (e.g. via `MemorySink.Summary()` or log queries).
-   - For **`csp-violation`**: move inline scripts/styles to external `'self'` files or nonces; narrow `SetCSP(...)` with only verified origins (avoid `'unsafe-inline'` and `'unsafe-eval'`).
+   - For **`csp-violation` (Strict CSP & allowlist CSP)**: inject per-request nonces from `http.CSPNonce(r.Context())` into `<script nonce="...">` (using `template.ScriptTagWithNonce` / `template.ScriptSrcWithNonce`), or call `sec.SetStaticCSP(true)` if the app has no inline/dynamic scripts. Pair with `sec.SetAllowlistCSP("script-src 'self' ...")` to block 3rd-party scripts via a second allowlist CSP header.
+   - For **`csp-violation` (`require-trusted-types-for` / `trusted-types`)**: configure allowed DOM policy names via `sec.SetTrustedTypesPolicies("default", "app-policy")` and refactor raw `.innerHTML`/DOM sink writes to Trusted Types policies before flipping to enforcement (or temporarily call `sec.DisableTrustedTypes()` with a tracking ticket).
    - For **`coep`**: add `Cross-Origin-Resource-Policy` (`same-origin` or `cross-origin`) or CORS headers on subresources that legitimately need cross-origin embedding.
    - For **`coop`**: if OAuth/payment popups must retain `window.opener`, adjust `SetCOOP("same-origin-allow-popups")`.
+   - For **Fetch Metadata Resource & Framing Isolation**: roll out `ri := http.NewResourceIsolation()` with `ri.SetReportOnly(true)` and `ri.SetOnViolation(...)`, exempting intentionally framed routes with `ri.AllowFramingPattern(...)` or public CORS endpoints with `ri.AddInsecureBypassPattern(...)` before flipping `ri.SetReportOnly(false)`.
    - For specific legacy routes that cannot yet comply, add narrow `sec.AddInsecureBypassPattern("/legacy/...")` entries with a tracking ticket.
 4. **Graduate to enforcement**
    - Once Report-Only violations drop to zero across representative traffic, flip `sec.SetReportOnly(false)`.

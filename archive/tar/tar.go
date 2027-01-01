@@ -31,11 +31,14 @@ var (
 )
 
 // Limits caps total bytes, per-file bytes, entry count, and path depth.
+// By default extracted files are masked to 0600 (owner read/write only); set
+// PreserveExecBit to retain the owner execute bit (0700).
 type Limits struct {
 	MaxTotalBytes      int64
 	MaxSingleFileBytes int64
 	MaxEntries         int
 	MaxPathDepth       int
+	PreserveExecBit    bool
 }
 
 func (l Limits) normalized() Limits {
@@ -108,7 +111,11 @@ func ExtractToRoot(tr *Reader, dest *gardenos.Root, limits Limits) error {
 				return err
 			}
 		}
-		fileMode := hdr.FileInfo().Mode().Perm() & 0o755 &^ 0o002
+		mask := gardenos.FileMode(0o600)
+		if lim.PreserveExecBit {
+			mask = 0o700
+		}
+		fileMode := hdr.FileInfo().Mode().Perm() & mask
 		if fileMode == 0 {
 			fileMode = 0o600
 		}

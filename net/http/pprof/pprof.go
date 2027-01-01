@@ -31,13 +31,15 @@ const (
 )
 
 // Handler returns an http.Handler serving /debug/pprof/ endpoints strictly for
-// GET and HEAD requests with X-Content-Type-Options: nosniff and
+// GET and HEAD requests (plus bounded POST on /debug/pprof/symbol for go tool
+// pprof compatibility) with X-Content-Type-Options: nosniff and
 // Cache-Control: no-store.
 func Handler() stdhttp.Handler {
 	mux := stdhttp.NewServeMux()
 	registerRoutes(mux)
 	return stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
-		if r.Method != stdhttp.MethodGet && r.Method != stdhttp.MethodHead {
+		allowPost := r.URL.Path == "/debug/pprof/symbol"
+		if r.Method != stdhttp.MethodGet && r.Method != stdhttp.MethodHead && !(allowPost && r.Method == stdhttp.MethodPost) {
 			stdhttp.Error(w, "method not allowed", stdhttp.StatusMethodNotAllowed)
 			return
 		}
@@ -113,6 +115,20 @@ func indexHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	_, _ = io.WriteString(w, b.String())
 }
 
+func sanitizeFilename(name string) string {
+	var b strings.Builder
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' {
+			b.WriteByte(c)
+		}
+	}
+	if b.Len() == 0 {
+		return "profile"
+	}
+	return b.String()
+}
+
 func serveNamedProfile(w stdhttp.ResponseWriter, r *stdhttp.Request, name string) {
 	p := rtpprof.Lookup(name)
 	if p == nil {
@@ -128,7 +144,7 @@ func serveNamedProfile(w stdhttp.ResponseWriter, r *stdhttp.Request, name string
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	} else {
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, name))
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, sanitizeFilename(name)))
 	}
 	w.WriteHeader(stdhttp.StatusOK)
 	_ = p.WriteTo(w, debug)
@@ -146,8 +162,10 @@ func profileHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		stdhttp.Error(w, err.Error(), stdhttp.StatusBadRequest)
 		return
 	}
-	var buf bytes.Buffer
-	if err := rtpprof.StartCPUProfile(&buf); err != nil {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", `attachment; filename="profile"`)
+	if err := rtpprof.StartCPUProfile(w); err != nil {
+		w.Header().Del("Content-Disposition")
 		stdhttp.Error(w, "could not enable CPU profiling: "+err.Error(), stdhttp.StatusInternalServerError)
 		return
 	}
@@ -158,29 +176,26 @@ func profileHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	case <-r.Context().Done():
 	}
 	rtpprof.StopCPUProfile()
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="profile"`)
-	w.WriteHeader(stdhttp.StatusOK)
-	_, _ = w.Write(buf.Bytes())
 }
 
 func symbolHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "num_symbols: 1\n")
-	raw := r.URL.RawQuery
-	if raw != "" {
-		sc := bufio.NewScanner(strings.NewReader(raw))
-		sc.Split(bufio.ScanWords)
-		for sc.Scan() {
-			for _, tok := range strings.Split(sc.Text(), "+") {
-				pc, err := strconv.ParseUint(tok, 0, 64)
-				if err != nil || pc == 0 {
-					continue
-				}
-				if fn := runtime.FuncForPC(uintptr(pc)); fn != nil {
-					fmt.Fprintf(&b, "%#x %s\n", pc, fn.Name())
-				}
+	var src io.Reader = strings.NewReader(r.URL.RawQuery)
+	if r.Method == stdhttp.MethodPost && r.Body != nil {
+		src = stdhttp.MaxBytesReader(w, r.Body, 1<<20)
+	}
+	sc := bufio.NewScanner(src)
+	sc.Split(bufio.ScanWords)
+	for sc.Scan() {
+		for _, tok := range strings.Split(sc.Text(), "+") {
+			pc, err := strconv.ParseUint(tok, 0, 64)
+			if err != nil || pc == 0 {
+				continue
+			}
+			if fn := runtime.FuncForPC(uintptr(pc)); fn != nil {
+				fmt.Fprintf(&b, "%#x %s\n", pc, fn.Name())
 			}
 		}
 	}
@@ -194,8 +209,10 @@ func traceHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 		stdhttp.Error(w, err.Error(), stdhttp.StatusBadRequest)
 		return
 	}
-	var buf bytes.Buffer
-	if err := trace.Start(&buf); err != nil {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", `attachment; filename="trace"`)
+	if err := trace.Start(w); err != nil {
+		w.Header().Del("Content-Disposition")
 		stdhttp.Error(w, "could not enable tracing: "+err.Error(), stdhttp.StatusInternalServerError)
 		return
 	}
@@ -206,8 +223,4 @@ func traceHandler(w stdhttp.ResponseWriter, r *stdhttp.Request) {
 	case <-r.Context().Done():
 	}
 	trace.Stop()
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", `attachment; filename="trace"`)
-	w.WriteHeader(stdhttp.StatusOK)
-	_, _ = w.Write(buf.Bytes())
 }

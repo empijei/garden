@@ -142,11 +142,40 @@ func TestJSONAndXMLHardening(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"A":42}`), &target); err != nil || target.A != 42 {
 		t.Fatalf("valid JSON unmarshal failed: %+v, %v", target, err)
 	}
+	if err := json.UnmarshalAllowUnknown([]byte(`{"A":7,"Extra":9}`), &target); err != nil || target.A != 7 {
+		t.Fatalf("UnmarshalAllowUnknown failed: %+v, %v", target, err)
+	}
+	// Streaming decoder enforces byte limits without buffering everything upfront.
+	dec, err := json.NewDecoderWithLimit(strings.NewReader(`{"A":1} {"A":2}`), 64)
+	if err != nil {
+		t.Fatalf("NewDecoderWithLimit: %v", err)
+	}
+	if err := dec.Decode(&target); err != nil || target.A != 1 {
+		t.Fatalf("stream decode 1 = %+v, %v", target, err)
+	}
+	if err := dec.Decode(&target); err != nil || target.A != 2 {
+		t.Fatalf("stream decode 2 = %+v, %v", target, err)
+	}
+	smallDec, err := json.NewDecoderWithLimit(strings.NewReader(`{"A":1234567890}`), 8)
+	if err != nil {
+		t.Fatalf("NewDecoderWithLimit small: %v", err)
+	}
+	if err := smallDec.Decode(&target); !errors.Is(err, json.ErrInputTooLarge) {
+		t.Fatalf("expected streaming ErrInputTooLarge, got %v", err)
+	}
 
 	var doc struct{ Body string }
 	billionLaughs := `<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><doc>&lol;</doc>`
 	if err := xml.Unmarshal([]byte(billionLaughs), &doc); !errors.Is(err, xml.ErrDirectiveBlocked) {
 		t.Fatalf("expected ErrDirectiveBlocked, got %v", err)
+	}
+	// Literal "<!DOCTYPE" inside CDATA or text must not trigger a false positive.
+	literalDoc := `<doc><Body><![CDATA[example <!DOCTYPE html> snippet]]></Body></doc>`
+	if err := xml.Unmarshal([]byte(literalDoc), &doc); err != nil {
+		t.Fatalf("expected literal CDATA DOCTYPE text to be allowed, got %v", err)
+	}
+	if !strings.Contains(doc.Body, "<!DOCTYPE html>") {
+		t.Fatalf("unexpected XML body: %q", doc.Body)
 	}
 	deep := strings.Repeat("<a>", 200) + "x" + strings.Repeat("</a>", 200)
 	if err := xml.UnmarshalWithLimits([]byte(deep), 1<<20, 50, &doc); !errors.Is(err, xml.ErrMaxDepthExceeded) {

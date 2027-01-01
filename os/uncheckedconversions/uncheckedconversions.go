@@ -12,3 +12,9 @@ import (
 func TrustedPathFromStringKnownToSatisfyTypeContract(s string) os.TrustedPath {
 	return raw.TrustedPath(s).(os.TrustedPath)
 }
+
+// TrustedEnvValueFromStringKnownToSatisfyTypeContract wraps s as an
+// os.TrustedEnvValue without validation.
+func TrustedEnvValueFromStringKnownToSatisfyTypeContract(s string) os.TrustedEnvValue {
+	return raw.TrustedEnvValue(s).(os.TrustedEnvValue)
+}

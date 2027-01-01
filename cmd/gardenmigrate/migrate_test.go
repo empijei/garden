@@ -32,9 +32,13 @@ func TestRewriteAndBurndownEndToEnd(t *testing.T) {
 import (
 	"context"
 	"database/sql"
+	"flag"
+	ht "html/template"
+	"log/slog"
 	"os"
 	"os/exec"
 	"regexp"
+	tt "text/template"
 )
 
 func RunQueries(db *sql.DB, dynSQL string) {
@@ -52,9 +56,20 @@ func CompileRegex(dynRe string) {
 	_, _ = regexp.Compile(dynRe)
 }
 
-func ReadFiles(dynPath string) {
+func ReadFiles(dynPath, dynVal string) {
 	_, _ = os.ReadFile("/tmp/const.txt")
 	_, _ = os.ReadFile(dynPath)
+	_ = os.Setenv("MY_CONST", "ok")
+	_ = os.Setenv("MY_DYN", dynVal)
+	_ = flag.NewFlagSet("x", flag.ContinueOnError)
+	_ = slog.String("k", "v")
+}
+
+func ParseTemplates(dynTmpl string) {
+	_, _ = ht.New("h").Parse("<p>{{.}}</p>")
+	_, _ = ht.New("hd").Parse(dynTmpl)
+	_, _ = tt.New("t").Parse("hi {{.}}")
+	_, _ = tt.New("td").Parse(dynTmpl)
 }
 `
 	srcPath := filepath.Join(dir, "legacy.go")
@@ -84,6 +99,14 @@ func ReadFiles(dynPath string) {
 		`regexplegacy.RiskilyAssumeTrustedRegex(dynRe)`,
 		`os.PathFromConstant("/tmp/const.txt")`,
 		`oslegacy.RiskilyAssumeTrustedPath(dynPath)`,
+		`os.EnvValueFromConstant("ok")`,
+		`oslegacy.RiskilyAssumeTrustedEnvValue(dynVal)`,
+		`ht.TemplateFromConstant("<p>{{.}}</p>")`,
+		`htmpllegacy.RiskilyAssumeTrustedTemplate(dynTmpl)`,
+		`tt.TemplateFromConstant("hi {{.}}")`,
+		`ttmpllegacy.RiskilyAssumeTrustedTemplate(dynTmpl)`,
+		`"github.com/empijei/garden/flag"`,
+		`"github.com/empijei/garden/log/slog"`,
 	} {
 		if !strings.Contains(after, want) {
 			t.Errorf("migrated code missing %q\nGot:\n%s", want, after)
@@ -98,12 +121,12 @@ func ReadFiles(dynPath string) {
 		t.Fatalf("migrated module failed to build (%v):\n%s\nCode:\n%s", err, out, after)
 	}
 
-	// Verify burndown reports exactly 4 legacyconversions entries (1 per package).
+	// Verify burndown reports exactly 7 legacyconversions entries.
 	rep, err := gardenmigrate.Burndown(dir)
 	if err != nil {
 		t.Fatalf("Burndown failed: %v", err)
 	}
-	if rep.LegacyCount != 4 || rep.UncheckedCount != 0 {
-		t.Fatalf("burndown counts = legacy:%d unchecked:%d, want 4/0\n%s", rep.LegacyCount, rep.UncheckedCount, rep.FormatText())
+	if rep.LegacyCount != 7 || rep.UncheckedCount != 0 {
+		t.Fatalf("burndown counts = legacy:%d unchecked:%d, want 7/0\n%s", rep.LegacyCount, rep.UncheckedCount, rep.FormatText())
 	}
 }

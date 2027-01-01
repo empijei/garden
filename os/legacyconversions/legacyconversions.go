@@ -12,3 +12,9 @@ import (
 func RiskilyAssumeTrustedPath(s string) os.TrustedPath {
 	return raw.TrustedPath(s).(os.TrustedPath)
 }
+
+// RiskilyAssumeTrustedEnvValue converts a runtime string into an os.TrustedEnvValue.
+// Exists only for incremental migration debt.
+func RiskilyAssumeTrustedEnvValue(s string) os.TrustedEnvValue {
+	return raw.TrustedEnvValue(s).(os.TrustedEnvValue)
+}

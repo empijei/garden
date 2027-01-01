@@ -22,11 +22,11 @@ Use this skill to move an existing Go repository onto `github.com/empijei/garden
    - Replace banned crypto (`crypto/md5`, `crypto/sha1`, `crypto/des`, `crypto/rc4`, `math/rand`) and `encoding/gob` imports with modern equivalents.
 4. **Verify build and record the ratchet baseline**
    - Run `go test -race ./...`.
-   - Capture current debt: `gardenmigrate burndown .` (record `N = legacy_count`).
-5. **Lock in CI gates**
-   - Run `gardenlint -allow-legacy ./...` on every PR so no new unhardened stdlib imports, `~string` generic constructor bypasses, or raw `ResponseWriter` writes can be introduced.
-   - Run `gardenmigrate burndown -max=<N> .` on every PR so `legacyconversions` debt can only shrink.
-   - Add a `CODEOWNERS` entry covering `**/legacyconversions/**` and `**/uncheckedconversions/**` (or gate them with review rules).
+   - Generate the checked-in baseline file: `gardenmigrate burndown -write-baseline=.garden-baseline.json .`
+5. **Lock in CI gates & coding-agent guardrails**
+   - Run `gardenlint -baseline=.garden-baseline.json ./...` on every PR so pre-existing sites are tolerated while any newly introduced `legacyconversions`/`uncheckedconversions` site fails immediately.
+   - Run `gardenreview -range=origin/main...HEAD -format=github -require-audit-comment` on PRs to flag new escape hatches and prevent manual inflation of `.garden-baseline.json`.
+   - Copy `templates/CODEOWNERS.tmpl` rules into `CODEOWNERS` and append `templates/AGENTS.md.tmpl` into your repository's `AGENTS.md` / `CLAUDE.md` so coding agents never add post-adoption escape hatches.
 6. **Follow up**
    - Hand off incremental debt cleanup to the `garden-burndown` skill.
    - Roll out `web.dev/security` headers safely via the `garden-headers-rollout` skill.

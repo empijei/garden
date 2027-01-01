@@ -18,6 +18,7 @@ func main() {
 		fs := flag.NewFlagSet("burndown", flag.ExitOnError)
 		asJSON := fs.Bool("json", false, "output JSON report")
 		maxLegacy := fs.Int("max", -1, "fail if legacyconversions count exceeds this limit (-1 disables)")
+		writeBaseline := fs.String("write-baseline", "", "write .garden-baseline.json ratchet file to this path")
 		_ = fs.Parse(os.Args[2:])
 		dir := "."
 		if fs.NArg() > 0 {
@@ -27,6 +28,17 @@ func main() {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
+		}
+		if *writeBaseline != "" {
+			data, err := rep.FormatJSON()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			if err := os.WriteFile(*writeBaseline, data, 0o600); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 		}
 		if *asJSON {
 			data, err := rep.FormatJSON()

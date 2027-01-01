@@ -10,9 +10,15 @@
 package gardenlint
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/types"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -42,29 +48,43 @@ var ReplacedStdlib = map[string]string{
 	"archive/tar":       gardenPrefix + "archive/tar",
 	"archive/zip":       gardenPrefix + "archive/zip",
 	"compress/gzip":     gardenPrefix + "compress/gzip",
+	"compress/zlib":     gardenPrefix + "compress/zlib",
+	"compress/flate":    gardenPrefix + "compress/flate",
+	"encoding/csv":      gardenPrefix + "encoding/csv",
 	"encoding/json":     gardenPrefix + "encoding/json",
 	"encoding/xml":      gardenPrefix + "encoding/xml",
+	"mime/multipart":    gardenPrefix + "mime/multipart",
+	"net/mail":          gardenPrefix + "net/mail",
+	"net/smtp":          gardenPrefix + "net/smtp",
 	"path/filepath":     gardenPrefix + "path/filepath",
 	"regexp":            gardenPrefix + "regexp",
 	"fmt":               gardenPrefix + "fmt",
+	"flag":              gardenPrefix + "flag",
 	"log/slog":          gardenPrefix + "log/slog",
 }
 
 // BannedStdlib maps outright banned stdlib packages to remediation guidance.
 var BannedStdlib = map[string]string{
-	"crypto/md5":   "use crypto/sha256, crypto/sha512, or crypto/sha3",
-	"crypto/sha1":  "use crypto/sha256, crypto/sha512, or crypto/sha3",
-	"crypto/des":   "use crypto/aes with garden/crypto/cipher AEAD",
-	"crypto/rc4":   "use crypto/aes with garden/crypto/cipher AEAD",
-	"crypto/dsa":   "use crypto/ed25519 or crypto/ecdsa",
-	"math/rand":    "use garden/crypto/rand for security-sensitive randomness",
-	"math/rand/v2": "use garden/crypto/rand for security-sensitive randomness",
-	"encoding/gob": "unsafe for untrusted input; use garden/encoding/json",
-	"net/http/cgi": "unsafe RCE/env surface; do not use CGI",
-	"plugin":       "unsupported dynamic code loading; banned by garden",
-	"unsafe":       "bypasses sealed type guarantees",
-	"reflect":      "may inspect/bypass sealed type fields; restrict to allowlisted packages",
-	"log":          "use garden/log/slog for structured, sanitized logging",
+	"crypto/md5":     "use crypto/sha256, crypto/sha512, or crypto/sha3",
+	"crypto/sha1":    "use crypto/sha256, crypto/sha512, or crypto/sha3",
+	"crypto/des":     "use crypto/aes with garden/crypto/cipher AEAD",
+	"crypto/rc4":     "use crypto/aes with garden/crypto/cipher AEAD",
+	"crypto/dsa":     "use crypto/ed25519 or crypto/ecdsa",
+	"math/rand":      "use garden/crypto/rand for security-sensitive randomness",
+	"math/rand/v2":   "use garden/crypto/rand for security-sensitive randomness",
+	"encoding/gob":   "unsafe for untrusted input; use garden/encoding/json",
+	"net/http/cgi":   "unsafe RCE/env surface; do not use CGI",
+	"net/http/fcgi":  "unsafe FastCGI surface; use garden/net/http",
+	"net/rpc":        "uses encoding/gob by default; use garden/net/http with garden/encoding/json",
+	"io/ioutil":      "deprecated and bypasses garden/os confinement; use garden/os and io",
+	"syscall":        "bypasses garden/os, garden/os/exec, and garden/net confinement",
+	"C":              "cgo bypasses Go type safety and garden confinement",
+	"compress/bzip2": "unbounded decompression; use garden/compress/gzip or wrap with io.LimitReader",
+	"compress/lzw":   "unbounded decompression; use garden/compress/gzip or wrap with io.LimitReader",
+	"plugin":         "unsupported dynamic code loading; banned by garden",
+	"unsafe":         "bypasses sealed type guarantees",
+	"reflect":        "may inspect/bypass sealed type fields; restrict to allowlisted packages",
+	"log":            "use garden/log/slog for structured, sanitized logging",
 }
 
 // Analyzer is the combined gardenlint go/analysis.Analyzer.
@@ -73,27 +93,172 @@ var Analyzer = newAnalyzer()
 var (
 	flagAllowLegacy    bool
 	flagAllowUnchecked string
+	flagAllowStdlib    string
+	flagBaseline       string
+	flagDiffRef        string
 )
+
+// Options configures a gardenlint Analyzer instance.
+type Options struct {
+	AllowLegacy    bool
+	AllowUnchecked map[string]bool
+	AllowStdlib    StdlibAllowlist
+	Baseline       *Baseline
+	// DiffAddedLines maps normalized slash-separated file paths (relative or
+	// suffix-matched) to line numbers added/modified in a git diff. Any
+	// legacyconversions or uncheckedconversions usage on these lines is flagged.
+	DiffAddedLines map[string]map[int]bool
+}
+
+// StdlibAllowlist maps global or per-package stdlib exemptions.
+type StdlibAllowlist struct {
+	Global map[string]bool
+	ByPkg  map[string]map[string]bool
+}
+
+// ParseAllowStdlib parses a comma-separated list of exemptions:
+//   - "math/rand/v2" (global allow)
+//   - "example.com/app/adapter=database/sql|reflect" (per-package allow)
+func ParseAllowStdlib(spec string) StdlibAllowlist {
+	al := StdlibAllowlist{
+		Global: map[string]bool{},
+		ByPkg:  map[string]map[string]bool{},
+	}
+	for _, item := range strings.Split(spec, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if pkg, libs, ok := strings.Cut(item, "="); ok {
+			pkg = strings.TrimSpace(pkg)
+			if pkg == "" {
+				continue
+			}
+			if al.ByPkg[pkg] == nil {
+				al.ByPkg[pkg] = map[string]bool{}
+			}
+			for _, lib := range strings.Split(libs, "|") {
+				lib = strings.TrimSpace(lib)
+				if lib != "" {
+					al.ByPkg[pkg][lib] = true
+				}
+			}
+		} else {
+			al.Global[item] = true
+		}
+	}
+	return al
+}
+
+func (al StdlibAllowlist) allows(pkgPath, stdlibPath string) bool {
+	if al.Global[stdlibPath] {
+		return true
+	}
+	if libs := al.ByPkg[pkgPath]; libs != nil && libs[stdlibPath] {
+		return true
+	}
+	for pattern, libs := range al.ByPkg {
+		if strings.HasSuffix(pattern, "/*") {
+			prefix := strings.TrimSuffix(pattern, "*")
+			if strings.HasPrefix(pkgPath, prefix) && libs[stdlibPath] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// BaselineEntry mirrors gardenmigrate.Entry for .garden-baseline.json ratchets.
+type BaselineEntry struct {
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Kind     string `json:"kind"`
+	Package  string `json:"package"`
+	Function string `json:"function"`
+}
+
+// Baseline holds recorded escape-hatch quotas from initial adoption.
+type Baseline struct {
+	Entries []BaselineEntry `json:"entries"`
+}
+
+// LoadBaseline reads a .garden-baseline.json file.
+func LoadBaseline(path string) (*Baseline, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var b Baseline
+	if err := json.Unmarshal(data, &b); err != nil {
+		return nil, err
+	}
+	for i := range b.Entries {
+		b.Entries[i].File = filepath.ToSlash(strings.TrimPrefix(b.Entries[i].File, "./"))
+	}
+	return &b, nil
+}
+
+func (b *Baseline) quotaForFile(normFile, convPkg, fnName string) int {
+	if b == nil {
+		return 0
+	}
+	count := 0
+	for _, e := range b.Entries {
+		if e.Package != convPkg || e.Function != fnName {
+			continue
+		}
+		if e.File == normFile || strings.HasSuffix(normFile, "/"+e.File) {
+			count++
+		}
+	}
+	return count
+}
+
+func (b *Baseline) hasFilePkg(normFile, convPkg string) bool {
+	if b == nil {
+		return false
+	}
+	for _, e := range b.Entries {
+		if e.Package != convPkg {
+			continue
+		}
+		if e.File == normFile || strings.HasSuffix(normFile, "/"+e.File) {
+			return true
+		}
+	}
+	return false
+}
 
 func newAnalyzer() *analysis.Analyzer {
 	a := &analysis.Analyzer{
 		Name: "gardenlint",
-		Doc:  "enforces garden hardened stdlib imports, prevents ~string generic constructor bypasses, and bans raw http.ResponseWriter writes",
+		Doc:  "enforces garden hardened stdlib imports, prevents ~string generic constructor bypasses, bans raw http.ResponseWriter writes, and ratchets escape hatches",
 		Run:  run,
 	}
 	a.Flags.BoolVar(&flagAllowLegacy, "allow-legacy", false, "allow imports of garden .../legacyconversions during migration")
 	a.Flags.StringVar(&flagAllowUnchecked, "allow-unchecked", "", "comma-separated package paths allowed to import .../uncheckedconversions")
+	a.Flags.StringVar(&flagAllowStdlib, "allow-stdlib", "", "comma-separated global stdlib names or pkgPath=stdlib1|stdlib2 allowlist rules")
+	a.Flags.StringVar(&flagBaseline, "baseline", "", "path to .garden-baseline.json ratchet file produced by gardenmigrate burndown -write-baseline")
+	a.Flags.StringVar(&flagDiffRef, "diff", "", "git ref/range (e.g. origin/main...HEAD) to flag newly added legacyconversions/uncheckedconversions lines")
 	return a
 }
 
 // NewConfiguredAnalyzer returns an Analyzer with explicit allowlist settings
 // (useful for tests and programmatic callers).
 func NewConfiguredAnalyzer(allowLegacy bool, allowUnchecked map[string]bool) *analysis.Analyzer {
+	return NewConfiguredAnalyzerWithOptions(Options{
+		AllowLegacy:    allowLegacy,
+		AllowUnchecked: allowUnchecked,
+	})
+}
+
+// NewConfiguredAnalyzerWithOptions returns an Analyzer configured via opts.
+func NewConfiguredAnalyzerWithOptions(opts Options) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name: "gardenlint",
 		Doc:  Analyzer.Doc,
 		Run: func(pass *analysis.Pass) (any, error) {
-			return runWithConfig(pass, allowLegacy, allowUnchecked)
+			return runWithOptions(pass, opts)
 		},
 	}
 }
@@ -106,17 +271,111 @@ func run(pass *analysis.Pass) (any, error) {
 			allowed[p] = true
 		}
 	}
-	return runWithConfig(pass, flagAllowLegacy, allowed)
+	var baseline *Baseline
+	if strings.TrimSpace(flagBaseline) != "" {
+		b, err := LoadBaseline(strings.TrimSpace(flagBaseline))
+		if err != nil {
+			return nil, fmt.Errorf("gardenlint: load baseline %q: %w", flagBaseline, err)
+		}
+		baseline = b
+	}
+	var diffLines map[string]map[int]bool
+	if ref := strings.TrimSpace(flagDiffRef); ref != "" {
+		dl, err := LoadGitDiffAddedLines("", ref)
+		if err != nil {
+			return nil, fmt.Errorf("gardenlint: load git diff %q: %w", ref, err)
+		}
+		diffLines = dl
+	}
+	return runWithOptions(pass, Options{
+		AllowLegacy:    flagAllowLegacy,
+		AllowUnchecked: allowed,
+		AllowStdlib:    ParseAllowStdlib(flagAllowStdlib),
+		Baseline:       baseline,
+		DiffAddedLines: diffLines,
+	})
 }
 
-func runWithConfig(pass *analysis.Pass, allowLegacy bool, allowUnchecked map[string]bool) (any, error) {
+// LoadGitDiffAddedLines runs `git diff -U0 <ref> -- *.go` and returns a map of
+// normalized file path -> set of added/modified 1-based line numbers.
+func LoadGitDiffAddedLines(dir, ref string) (map[string]map[int]bool, error) {
+	cmd := exec.Command("git", "diff", "-U0", ref, "--", "*.go")
+	if dir != "" {
+		cmd.Dir = dir
+	}
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnifiedDiffAddedLines(out), nil
+}
+
+// ParseUnifiedDiffAddedLines parses unified diff output (-U0 or standard) and
+// returns a map of slash-separated file path -> set of added 1-based line numbers.
+func ParseUnifiedDiffAddedLines(diff []byte) map[string]map[int]bool {
+	res := map[string]map[int]bool{}
+	sc := bufio.NewScanner(bytes.NewReader(diff))
+	var curFile string
+	var curLine int
+	for sc.Scan() {
+		line := sc.Text()
+		if strings.HasPrefix(line, "+++ b/") {
+			curFile = filepath.ToSlash(strings.TrimPrefix(line, "+++ b/"))
+			if res[curFile] == nil {
+				res[curFile] = map[int]bool{}
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "@@ ") {
+			// Parse "+start[,count]"
+			idx := strings.Index(line, "+")
+			if idx < 0 {
+				continue
+			}
+			rest := line[idx+1:]
+			if sp := strings.IndexAny(rest, ", "); sp >= 0 {
+				rest = rest[:sp]
+			}
+			n, err := strconv.Atoi(rest)
+			if err == nil {
+				curLine = n
+			}
+			continue
+		}
+		if curFile == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++") {
+			res[curFile][curLine] = true
+			curLine++
+		} else if !strings.HasPrefix(line, "-") {
+			curLine++
+		}
+	}
+	return res
+}
+
+func isLineInDiff(diffLines map[string]map[int]bool, normFile string, line int) bool {
+	if len(diffLines) == 0 {
+		return false
+	}
+	for f, lines := range diffLines {
+		if (f == normFile || strings.HasSuffix(normFile, "/"+f)) && lines[line] {
+			return true
+		}
+	}
+	return false
+}
+
+func runWithOptions(pass *analysis.Pass, opts Options) (any, error) {
 	pkgPath := pass.Pkg.Path()
 	// Internal garden packages wrap stdlib directly and are exempt from import bans.
 	isGardenCore := strings.HasPrefix(pkgPath, gardenPrefix)
 	isHTTPImpl := pkgPath == gardenPrefix+"net/http" || pkgPath == gardenPrefix+"net/http/pprof"
 
 	if !isGardenCore {
-		checkImports(pass, allowLegacy, allowUnchecked)
+		checkImportsAndBaseline(pass, opts)
+		checkLinknameDirectives(pass)
 	}
 	checkGenericStringConstantBypass(pass)
 	if !isHTTPImpl {
@@ -125,33 +384,117 @@ func runWithConfig(pass *analysis.Pass, allowLegacy bool, allowUnchecked map[str
 	return nil, nil
 }
 
-func checkImports(pass *analysis.Pass, allowLegacy bool, allowUnchecked map[string]bool) {
+func checkLinknameDirectives(pass *analysis.Pass) {
+	for _, file := range pass.Files {
+		for _, cg := range file.Comments {
+			for _, c := range cg.List {
+				if strings.HasPrefix(c.Text, "//go:linkname") {
+					pass.Reportf(c.Pos(), "//go:linkname directive is banned; it can bypass garden sealed types and internal/raw boundaries")
+				}
+			}
+		}
+	}
+}
+
+func safeAlternativeHint(convPkg string) string {
+	switch {
+	case strings.Contains(convPkg, "/database/sql/"):
+		return "use parameterized sql.New(\"...\") with sql.Concat/sql.Join"
+	case strings.Contains(convPkg, "/os/exec/"):
+		return "use exec.NewCommand(\"...\") or a constant switch allowlist"
+	case strings.Contains(convPkg, "/os/"):
+		return "use os.OpenRoot(os.PathFromConstant(...)) or os.PathFromConstant/EnvValueFromConstant"
+	case strings.Contains(convPkg, "/net/url/"):
+		return "use url.FromConstant, url.SanitizeRelativePath, url.ParseHTTPS, or url.ResourceWithPathSegments"
+	case strings.Contains(convPkg, "/html/template/"):
+		return "use template.HTMLFromConstant, template.HTMLEscape, or template.TemplateFromConstant/ParseFS"
+	case strings.Contains(convPkg, "/text/template/"):
+		return "use template.TemplateFromConstant or template.ParseFS"
+	case strings.Contains(convPkg, "/regexp/"):
+		return "use regexp.FromConstant or regexp.FromLiteral"
+	default:
+		return "refactor to safe-by-construction garden constructors"
+	}
+}
+
+func checkImportsAndBaseline(pass *analysis.Pass, opts Options) {
 	pkgPath := pass.Pkg.Path()
 	for _, file := range pass.Files {
+		normFile := filepath.ToSlash(pass.Fset.Position(file.Pos()).Filename)
+		convAliases := map[string]string{} // local alias -> full conversion import path
 		for _, imp := range file.Imports {
 			path, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {
 				continue
 			}
 			if repl, ok := ReplacedStdlib[path]; ok {
-				pass.Reportf(imp.Pos(), "import of unhardened stdlib %q is banned; use %q instead", path, repl)
+				if !opts.AllowStdlib.allows(pkgPath, path) {
+					pass.Reportf(imp.Pos(), "import of unhardened stdlib %q is banned; use %q instead", path, repl)
+				}
 				continue
 			}
 			if reason, ok := BannedStdlib[path]; ok {
-				pass.Reportf(imp.Pos(), "import of banned package %q: %s", path, reason)
-				continue
-			}
-			if strings.HasPrefix(path, gardenPrefix) && strings.HasSuffix(path, "/legacyconversions") {
-				if !allowLegacy {
-					pass.Reportf(imp.Pos(), "import of %q is banned; upgrade to safe garden constructors or pass -allow-legacy during migration", path)
+				if !opts.AllowStdlib.allows(pkgPath, path) {
+					pass.Reportf(imp.Pos(), "import of banned package %q: %s", path, reason)
 				}
 				continue
 			}
-			if strings.HasPrefix(path, gardenPrefix) && strings.HasSuffix(path, "/uncheckedconversions") {
-				if !allowUnchecked[pkgPath] {
-					pass.Reportf(imp.Pos(), "import of %q requires explicit allowlisting via -allow-unchecked", path)
+			isLegacy := strings.HasPrefix(path, gardenPrefix) && strings.HasSuffix(path, "/legacyconversions")
+			isUnchecked := strings.HasPrefix(path, gardenPrefix) && strings.HasSuffix(path, "/uncheckedconversions")
+			if isLegacy || isUnchecked {
+				alias := filepath.Base(path)
+				if imp.Name != nil && imp.Name.Name != "_" && imp.Name.Name != "." {
+					alias = imp.Name.Name
+				}
+				convAliases[alias] = path
+				if isLegacy {
+					if !opts.AllowLegacy && !opts.Baseline.hasFilePkg(normFile, path) {
+						pass.Reportf(imp.Pos(), "import of %q is banned; never add legacyconversions to fix a compile error—%s (or pass -allow-legacy during initial migration)", path, safeAlternativeHint(path))
+					}
+				} else if isUnchecked {
+					if !opts.AllowUnchecked[pkgPath] && !opts.Baseline.hasFilePkg(normFile, path) {
+						pass.Reportf(imp.Pos(), "import of %q requires explicit security review and -allow-unchecked allowlisting; %s instead if possible", path, safeAlternativeHint(path))
+					}
 				}
 			}
+		}
+
+		// When a baseline or git diff is configured, enforce per-(file, package, function)
+		// call quotas and flag any newly added escape-hatch calls on diff-added lines.
+		if (opts.Baseline != nil || len(opts.DiffAddedLines) > 0) && len(convAliases) > 0 {
+			seen := map[string]int{}
+			ast.Inspect(file, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				id, ok := sel.X.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				convPkg, ok := convAliases[id.Name]
+				if !ok {
+					return true
+				}
+				pos := pass.Fset.Position(call.Pos())
+				if isLineInDiff(opts.DiffAddedLines, normFile, pos.Line) {
+					pass.Reportf(call.Pos(), "newly added escape-hatch call %s.%s in diff; never introduce new legacyconversions/uncheckedconversions post-adoption—%s", filepath.Base(convPkg), sel.Sel.Name, safeAlternativeHint(convPkg))
+					return true
+				}
+				if opts.Baseline != nil {
+					key := convPkg + "." + sel.Sel.Name
+					seen[key]++
+					quota := opts.Baseline.quotaForFile(normFile, convPkg, sel.Sel.Name)
+					if seen[key] > quota {
+						pass.Reportf(call.Pos(), "new escape-hatch call %s.%s exceeds baseline quota (%d/%d); %s instead of adding new legacyconversions/uncheckedconversions", filepath.Base(convPkg), sel.Sel.Name, seen[key], quota, safeAlternativeHint(convPkg))
+					}
+				}
+				return true
+			})
 		}
 	}
 }
@@ -308,13 +651,40 @@ func isErrorType(t types.Type) bool {
 }
 
 func isWriterLike(t types.Type) bool {
-	named, ok := t.(*types.Named)
-	if !ok || named.Obj() == nil || named.Obj().Pkg() == nil {
+	if t == nil || isResponseWriter(t) {
 		return false
 	}
-	p := named.Obj().Pkg().Path()
-	n := named.Obj().Name()
-	return p == "io" && (n == "Writer" || n == "StringWriter" || n == "WriteCloser" || n == "ReadWriter" || n == "ReadWriteCloser")
+	if named, ok := t.(*types.Named); ok && named.Obj() != nil && named.Obj().Pkg() != nil {
+		p := named.Obj().Pkg().Path()
+		n := named.Obj().Name()
+		if p == "io" && (n == "Writer" || n == "StringWriter" || n == "WriteCloser" || n == "ReadWriter" || n == "ReadWriteCloser") {
+			return true
+		}
+	}
+	// Also catch unnamed or custom writer interfaces: interface { Write([]byte) (int, error) }
+	// or interface { WriteString(string) (int, error) }.
+	iface, ok := t.Underlying().(*types.Interface)
+	if !ok || iface.NumMethods() == 0 {
+		return false
+	}
+	for i := 0; i < iface.NumMethods(); i++ {
+		m := iface.Method(i)
+		sig, ok := m.Type().(*types.Signature)
+		if !ok {
+			continue
+		}
+		if m.Name() == "Write" && sig.Params().Len() == 1 && sig.Results().Len() == 2 {
+			if sl, ok := sig.Params().At(0).Type().(*types.Slice); ok && isBasic(sl.Elem(), types.Byte) && isBasic(sig.Results().At(0).Type(), types.Int) && isErrorType(sig.Results().At(1).Type()) {
+				return true
+			}
+		}
+		if m.Name() == "WriteString" && sig.Params().Len() == 1 && sig.Results().Len() == 2 {
+			if isBasic(sig.Params().At(0).Type(), types.String) && isBasic(sig.Results().At(0).Type(), types.Int) && isErrorType(sig.Results().At(1).Type()) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isAllowedResponseWriterCallee(fn *types.Func) bool {
@@ -324,7 +694,7 @@ func isAllowedResponseWriterCallee(fn *types.Func) bool {
 	p := fn.Pkg().Path()
 	if p == gardenPrefix+"net/http" {
 		switch fn.Name() {
-		case "WriteHTML", "WriteTemplate", "WriteNamedTemplate", "WriteJSON", "WriteText", "WriteNoContent", "ServeSafeFile", "ServeSafeFileFromRoot", "Error", "Redirect", "SetSecureCookie":
+		case "WriteHTML", "WriteTemplate", "WriteNamedTemplate", "WriteJSON", "WriteText", "WriteNoContent", "WriteBytes", "Stream", "WriteDownload", "ServeSafeFile", "ServeSafeFileFromRoot", "Error", "Redirect", "RedirectSameOrigin", "RedirectAllowlistedHost", "SetSecureCookie", "SetOriginScopedCookie":
 			return true
 		}
 	}
@@ -336,18 +706,57 @@ func isAllowedResponseWriterCallee(fn *types.Func) bool {
 
 func checkResponseWriterWrites(pass *analysis.Pass) {
 	for _, file := range pass.Files {
-		ast.Inspect(file, func(n ast.Node) bool {
+		var funcResultStack []*types.Tuple
+		var visit func(n ast.Node) bool
+		visit = func(n ast.Node) bool {
+			if n == nil {
+				return false
+			}
 			switch node := n.(type) {
-			case *ast.CallExpr:
-				// 1. Direct w.Write(...) or w.WriteString(...) on a ResponseWriter.
-				if sel, ok := node.Fun.(*ast.SelectorExpr); ok {
-					if sel.Sel.Name == "Write" || sel.Sel.Name == "WriteString" {
-						if tv, ok := pass.TypesInfo.Types[sel.X]; ok && isResponseWriter(tv.Type) {
-							pass.Reportf(node.Pos(), "direct %s call on http.ResponseWriter is banned; use garden/net/http WriteHTML, WriteTemplate, WriteJSON, WriteText, WriteNoContent, ServeSafeFile, or Error", sel.Sel.Name)
-						}
+			case *ast.FuncDecl:
+				var results *types.Tuple
+				if obj, ok := pass.TypesInfo.Defs[node.Name].(*types.Func); ok {
+					if sig, ok := obj.Type().(*types.Signature); ok {
+						results = sig.Results()
 					}
 				}
-				// 2. Passing ResponseWriter into io.Writer / io.StringWriter parameter (fmt.Fprintf, io.WriteString, io.Copy, json.NewEncoder, ...).
+				funcResultStack = append(funcResultStack, results)
+				if node.Body != nil {
+					ast.Inspect(node.Body, visit)
+				}
+				funcResultStack = funcResultStack[:len(funcResultStack)-1]
+				return false
+			case *ast.FuncLit:
+				var results *types.Tuple
+				if tv, ok := pass.TypesInfo.Types[node.Type]; ok {
+					if sig, ok := tv.Type.(*types.Signature); ok {
+						results = sig.Results()
+					}
+				}
+				funcResultStack = append(funcResultStack, results)
+				if node.Body != nil {
+					ast.Inspect(node.Body, visit)
+				}
+				funcResultStack = funcResultStack[:len(funcResultStack)-1]
+				return false
+			case *ast.SelectorExpr:
+				// Catch both direct calls (w.Write(...)) AND method values (fn := w.Write).
+				if node.Sel.Name == "Write" || node.Sel.Name == "WriteString" {
+					if tv, ok := pass.TypesInfo.Types[node.X]; ok && isResponseWriter(tv.Type) {
+						pass.Reportf(node.Pos(), "direct %s call on http.ResponseWriter is banned; use garden/net/http WriteHTML, WriteTemplate, WriteJSON, WriteText, WriteNoContent, ServeSafeFile, or Error", node.Sel.Name)
+					}
+				}
+			case *ast.CallExpr:
+				// Explicit type conversion: io.Writer(w)
+				if funTV, ok := pass.TypesInfo.Types[node.Fun]; ok && funTV.IsType() {
+					if isWriterLike(funTV.Type) && len(node.Args) == 1 {
+						if argTV, ok := pass.TypesInfo.Types[node.Args[0]]; ok && isResponseWriter(argTV.Type) {
+							pass.Reportf(node.Pos(), "converting http.ResponseWriter to %s is banned; use garden/net/http safe response helpers", funTV.Type)
+						}
+					}
+					return true
+				}
+				// Passing ResponseWriter into io.Writer / custom writer parameter (including variadic ...io.Writer like io.MultiWriter).
 				var callee *types.Func
 				switch fun := node.Fun.(type) {
 				case *ast.SelectorExpr:
@@ -356,6 +765,9 @@ func checkResponseWriterWrites(pass *analysis.Pass) {
 					callee, _ = pass.TypesInfo.Uses[fun].(*types.Func)
 				}
 				if isAllowedResponseWriterCallee(callee) {
+					if callee != nil && callee.Pkg() != nil && callee.Pkg().Path() == gardenPrefix+"net/http" && callee.Name() == "SetSecureCookie" && len(node.Args) >= 2 {
+						checkCookieDomainArg(pass, node.Args[1])
+					}
 					return true
 				}
 				funTV, ok := pass.TypesInfo.Types[node.Fun]
@@ -368,11 +780,15 @@ func checkResponseWriterWrites(pass *analysis.Pass) {
 				}
 				params := sig.Params()
 				for i, arg := range node.Args {
-					if i >= params.Len() {
-						break
+					var pt types.Type
+					if sig.Variadic() && i >= params.Len()-1 {
+						if sl, ok := params.At(params.Len() - 1).Type().(*types.Slice); ok {
+							pt = sl.Elem()
+						}
+					} else if i < params.Len() {
+						pt = params.At(i).Type()
 					}
-					pt := params.At(i).Type()
-					if !isWriterLike(pt) {
+					if pt == nil || !isWriterLike(pt) {
 						continue
 					}
 					if tv, ok := pass.TypesInfo.Types[arg]; ok && isResponseWriter(tv.Type) {
@@ -404,8 +820,120 @@ func checkResponseWriterWrites(pass *analysis.Pass) {
 						pass.Reportf(val.Pos(), "widening http.ResponseWriter to %s is banned; use garden/net/http safe response helpers", ltv.Type)
 					}
 				}
+			case *ast.ReturnStmt:
+				if len(funcResultStack) == 0 {
+					return true
+				}
+				results := funcResultStack[len(funcResultStack)-1]
+				if results == nil {
+					return true
+				}
+				for i, expr := range node.Results {
+					if i >= results.Len() {
+						break
+					}
+					rt := results.At(i).Type()
+					if !isWriterLike(rt) {
+						continue
+					}
+					if etv, ok := pass.TypesInfo.Types[expr]; ok && isResponseWriter(etv.Type) {
+						pass.Reportf(expr.Pos(), "returning http.ResponseWriter as %s is banned; use garden/net/http safe response helpers", rt)
+					}
+				}
+			case *ast.CompositeLit:
+				litTV, ok := pass.TypesInfo.Types[node]
+				if !ok {
+					return true
+				}
+				switch u := litTV.Type.Underlying().(type) {
+				case *types.Slice:
+					if isWriterLike(u.Elem()) {
+						for _, elt := range node.Elts {
+							if kv, ok := elt.(*ast.KeyValueExpr); ok {
+								elt = kv.Value
+							}
+							if etv, ok := pass.TypesInfo.Types[elt]; ok && isResponseWriter(etv.Type) {
+								pass.Reportf(elt.Pos(), "widening http.ResponseWriter into %s is banned; use garden/net/http safe response helpers", litTV.Type)
+							}
+						}
+					}
+				case *types.Array:
+					if isWriterLike(u.Elem()) {
+						for _, elt := range node.Elts {
+							if kv, ok := elt.(*ast.KeyValueExpr); ok {
+								elt = kv.Value
+							}
+							if etv, ok := pass.TypesInfo.Types[elt]; ok && isResponseWriter(etv.Type) {
+								pass.Reportf(elt.Pos(), "widening http.ResponseWriter into %s is banned; use garden/net/http safe response helpers", litTV.Type)
+							}
+						}
+					}
+				case *types.Map:
+					if isWriterLike(u.Elem()) {
+						for _, elt := range node.Elts {
+							if kv, ok := elt.(*ast.KeyValueExpr); ok {
+								if etv, ok := pass.TypesInfo.Types[kv.Value]; ok && isResponseWriter(etv.Type) {
+									pass.Reportf(kv.Value.Pos(), "widening http.ResponseWriter into %s is banned; use garden/net/http safe response helpers", litTV.Type)
+								}
+							}
+						}
+					}
+				case *types.Struct:
+					for idx, elt := range node.Elts {
+						var fieldType types.Type
+						var valExpr ast.Expr
+						if kv, ok := elt.(*ast.KeyValueExpr); ok {
+							if id, ok := kv.Key.(*ast.Ident); ok {
+								for fi := 0; fi < u.NumFields(); fi++ {
+									if u.Field(fi).Name() == id.Name {
+										fieldType = u.Field(fi).Type()
+										break
+									}
+								}
+							}
+							valExpr = kv.Value
+						} else if idx < u.NumFields() {
+							fieldType = u.Field(idx).Type()
+							valExpr = elt
+						}
+						if fieldType != nil && isWriterLike(fieldType) && valExpr != nil {
+							if etv, ok := pass.TypesInfo.Types[valExpr]; ok && isResponseWriter(etv.Type) {
+								pass.Reportf(valExpr.Pos(), "widening http.ResponseWriter into struct field of type %s is banned; use garden/net/http safe response helpers", fieldType)
+							}
+						}
+					}
+				}
 			}
 			return true
-		})
+		}
+		ast.Inspect(file, visit)
+	}
+}
+
+func checkCookieDomainArg(pass *analysis.Pass, arg ast.Expr) {
+	if u, ok := arg.(*ast.UnaryExpr); ok {
+		arg = u.X
+	}
+	lit, ok := arg.(*ast.CompositeLit)
+	if !ok {
+		return
+	}
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		key, ok := kv.Key.(*ast.Ident)
+		if !ok || key.Name != "Domain" {
+			continue
+		}
+		bl, ok := kv.Value.(*ast.BasicLit)
+		if !ok {
+			continue
+		}
+		val, err := strconv.Unquote(bl.Value)
+		if err == nil && strings.TrimSpace(val) != "" {
+			pass.Reportf(kv.Pos(), "SetSecureCookie with non-empty Domain %q shares cookies across subdomains; prefer SetOriginScopedCookie with a \"__Host-\" name, Path \"/\", and empty Domain", val)
+		}
 	}
 }

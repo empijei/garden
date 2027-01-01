@@ -8,6 +8,7 @@ import (
 	"fmt"
 	stdlibnet "net"
 	"net/netip"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -25,8 +26,12 @@ type (
 	IPNet        = stdlibnet.IPNet
 	IPMask       = stdlibnet.IPMask
 	TCPAddr      = stdlibnet.TCPAddr
+	TCPConn      = stdlibnet.TCPConn
+	TCPListener  = stdlibnet.TCPListener
 	UDPAddr      = stdlibnet.UDPAddr
+	UDPConn      = stdlibnet.UDPConn
 	UnixAddr     = stdlibnet.UnixAddr
+	Resolver     = stdlibnet.Resolver
 	Error        = stdlibnet.Error
 	OpError      = stdlibnet.OpError
 	DNSError     = stdlibnet.DNSError
@@ -34,10 +39,27 @@ type (
 )
 
 var (
-	JoinHostPort  = stdlibnet.JoinHostPort
-	SplitHostPort = stdlibnet.SplitHostPort
-	ParseIP       = stdlibnet.ParseIP
-	ParseCIDR     = stdlibnet.ParseCIDR
+	DefaultResolver = stdlibnet.DefaultResolver
+	ErrClosed       = stdlibnet.ErrClosed
+	JoinHostPort    = stdlibnet.JoinHostPort
+	SplitHostPort   = stdlibnet.SplitHostPort
+	ParseIP         = stdlibnet.ParseIP
+	ParseCIDR       = stdlibnet.ParseCIDR
+	Listen          = stdlibnet.Listen
+	ListenTCP       = stdlibnet.ListenTCP
+	ListenUDP       = stdlibnet.ListenUDP
+	ResolveTCPAddr  = stdlibnet.ResolveTCPAddr
+	ResolveUDPAddr  = stdlibnet.ResolveUDPAddr
+	ResolveIPAddr   = stdlibnet.ResolveIPAddr
+	Pipe            = stdlibnet.Pipe
+	Interfaces      = stdlibnet.Interfaces
+	InterfaceAddrs  = stdlibnet.InterfaceAddrs
+	LookupHost      = stdlibnet.LookupHost
+	LookupIP        = stdlibnet.LookupIP
+	LookupAddr      = stdlibnet.LookupAddr
+	LookupCNAME     = stdlibnet.LookupCNAME
+	LookupTXT       = stdlibnet.LookupTXT
+	LookupSRV       = stdlibnet.LookupSRV
 )
 
 var defaultBlockedPrefixes = []netip.Prefix{
@@ -47,10 +69,18 @@ var defaultBlockedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("127.0.0.0/8"),
 	netip.MustParsePrefix("169.254.0.0/16"), // link-local & cloud metadata (169.254.169.254)
 	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.0.0.0/24"),   // IETF protocol assignments
 	netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("255.255.255.255/32"),
+	netip.MustParsePrefix("198.18.0.0/15"),  // benchmarking
+	netip.MustParsePrefix("240.0.0.0/4"),    // reserved (includes 255.255.255.255/32)
 	netip.MustParsePrefix("::/128"),
 	netip.MustParsePrefix("::1/128"),
+	netip.MustParsePrefix("64:ff9b::/96"),   // NAT64 well-known prefix
+	netip.MustParsePrefix("64:ff9b:1::/48"), // NAT64 local-use prefix
+	netip.MustParsePrefix("100::/64"),       // discard-only
+	netip.MustParsePrefix("2001::/32"),      // Teredo
+	netip.MustParsePrefix("2001:db8::/32"),  // documentation
+	netip.MustParsePrefix("2002::/16"),      // 6to4
 	netip.MustParsePrefix("fc00::/7"),
 	netip.MustParsePrefix("fe80::/10"),
 }
@@ -93,7 +123,8 @@ func CheckRemoteIP(addr netip.Addr, blocked, allowed []netip.Prefix) error {
 
 // SafeDialer wraps net.Dialer with mandatory timeouts and post-DNS SSRF checks.
 type SafeDialer struct {
-	dialer  stdlibnet.Dialer
+	mu      sync.RWMutex
+	timeout time.Duration
 	blocked []netip.Prefix
 	allowed []netip.Prefix
 }
@@ -101,24 +132,23 @@ type SafeDialer struct {
 // NewDialer constructs a SafeDialer with DefaultDialTimeout, 30s KeepAlive,
 // and DefaultBlockedPrefixes enforced in ControlContext.
 func NewDialer() *SafeDialer {
-	d := &SafeDialer{
-		dialer: stdlibnet.Dialer{
-			Timeout:   DefaultDialTimeout,
-			KeepAlive: 30 * time.Second,
-		},
+	return &SafeDialer{
+		timeout: DefaultDialTimeout,
 		blocked: DefaultBlockedPrefixes(),
 	}
-	d.dialer.ControlContext = d.control
-	return d
 }
 
 // AllowPrefixes explicitly permits dialing addresses matching the given prefixes.
 func (d *SafeDialer) AllowPrefixes(prefixes ...netip.Prefix) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.allowed = append(d.allowed, prefixes...)
 }
 
 // BlockPrefixes appends additional CIDR prefixes to the blocklist.
 func (d *SafeDialer) BlockPrefixes(prefixes ...netip.Prefix) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.blocked = append(d.blocked, prefixes...)
 }
 
@@ -127,16 +157,20 @@ func (d *SafeDialer) SetTimeout(timeout time.Duration) error {
 	if timeout <= 0 {
 		return errors.New("garden/net: dial timeout must be positive")
 	}
-	d.dialer.Timeout = timeout
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.timeout = timeout
 	return nil
 }
 
 // Timeout returns the configured dial timeout.
 func (d *SafeDialer) Timeout() time.Duration {
-	if d.dialer.Timeout <= 0 {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	if d.timeout <= 0 {
 		return DefaultDialTimeout
 	}
-	return d.dialer.Timeout
+	return d.timeout
 }
 
 func (d *SafeDialer) control(_ context.Context, network, address string, _ syscall.RawConn) error {
@@ -149,7 +183,11 @@ func (d *SafeDialer) control(_ context.Context, network, address string, _ sysca
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrBlockedAddress, err)
 	}
-	return CheckRemoteIP(ap.Addr(), d.blocked, d.allowed)
+	d.mu.RLock()
+	blocked := d.blocked
+	allowed := d.allowed
+	d.mu.RUnlock()
+	return CheckRemoteIP(ap.Addr(), blocked, allowed)
 }
 
 // DialContext connects to address on the named network, checking the resolved
@@ -158,11 +196,10 @@ func (d *SafeDialer) DialContext(ctx context.Context, network, address string) (
 	if ctx == nil {
 		return nil, errors.New("garden/net: nil context")
 	}
-	if d.dialer.Timeout <= 0 {
-		d.dialer.Timeout = DefaultDialTimeout
+	dialer := stdlibnet.Dialer{
+		Timeout:        d.Timeout(),
+		KeepAlive:      30 * time.Second,
+		ControlContext: d.control,
 	}
-	if d.dialer.ControlContext == nil {
-		d.dialer.ControlContext = d.control
-	}
-	return d.dialer.DialContext(ctx, network, address)
+	return dialer.DialContext(ctx, network, address)
 }

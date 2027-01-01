@@ -64,6 +64,43 @@ func ScriptFromConstant(c stringConstant) TrustedScript { return TrustedScript{s
 // StyleFromConstant constructs a TrustedStyle from a compile-time string literal.
 func StyleFromConstant(c stringConstant) TrustedStyle { return TrustedStyle{s: string(c)} }
 
+// ErrInvalidNonce is returned when a CSP nonce is empty or contains disallowed characters.
+var ErrInvalidNonce = errors.New("garden/html/template: invalid CSP nonce")
+
+func isValidNonce(nonce string) bool {
+	if len(nonce) == 0 || len(nonce) > 256 {
+		return false
+	}
+	for i := 0; i < len(nonce); i++ {
+		c := nonce[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// ScriptTagWithNonce builds a <script nonce="...">...</script> TrustedHTML
+// element from a validated base64/base64url CSP nonce and a TrustedScript body.
+func ScriptTagWithNonce(nonce string, script TrustedScript) (TrustedHTML, error) {
+	if !isValidNonce(nonce) {
+		return TrustedHTML{}, ErrInvalidNonce
+	}
+	if strings.Contains(strings.ToLower(script.s), "</script") {
+		return TrustedHTML{}, errors.New("garden/html/template: TrustedScript must not contain </script")
+	}
+	return TrustedHTML{s: `<script nonce="` + nonce + `">` + script.s + `</script>`}, nil
+}
+
+// ScriptSrcWithNonce builds a <script nonce="..." src="..."></script>
+// TrustedHTML element from a validated CSP nonce and a TrustedResourceURL.
+func ScriptSrcWithNonce(nonce string, src TrustedResourceURL) (TrustedHTML, error) {
+	if !isValidNonce(nonce) {
+		return TrustedHTML{}, ErrInvalidNonce
+	}
+	return TrustedHTML{s: `<script nonce="` + nonce + `" src="` + stdhtml.EscapeString(src.String()) + `"></script>`}, nil
+}
+
 // TemplateFromConstant constructs a TrustedTemplate from a compile-time string literal.
 func TemplateFromConstant(c stringConstant) TrustedTemplate { return TrustedTemplate{s: string(c)} }
 
@@ -109,11 +146,47 @@ func ParseFS(fsys embed.FS, patterns ...stringConstant) (*Template, error) {
 	return &Template{inner: parsed}, nil
 }
 
+// Must is a helper that wraps a call to a function returning (*Template, error)
+// and panics if the error is non-nil.
+func Must(t *Template, err error) *Template {
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+// Clone returns a duplicate of the template.
+func (t *Template) Clone() (*Template, error) {
+	if t == nil || t.inner == nil {
+		return nil, ErrNilTemplate
+	}
+	c, err := t.inner.Clone()
+	if err != nil {
+		return nil, err
+	}
+	return &Template{inner: c}, nil
+}
+
+// Lookup returns the template with the given name associated with t, or nil.
+func (t *Template) Lookup(name string) *Template {
+	if t == nil || t.inner == nil {
+		return nil
+	}
+	sub := t.inner.Lookup(name)
+	if sub == nil {
+		return nil
+	}
+	return &Template{inner: sub}
+}
+
 // Render executes t with data and returns the buffered TrustedHTML output.
 // It converts garden sealed types to their html/template equivalents and
 // rejects any smuggled raw stdlib html/template.{HTML,JS,JSStr,CSS,URL,HTMLAttr,Srcset}.
 func (t *Template) Render(data any) (TrustedHTML, error) {
-	sanitized, err := convertData(data)
+	if t == nil || t.inner == nil {
+		return TrustedHTML{}, ErrNilTemplate
+	}
+	sanitized, _, err := convertData(data, map[uintptr]bool{})
 	if err != nil {
 		return TrustedHTML{}, err
 	}
@@ -126,7 +199,10 @@ func (t *Template) Render(data any) (TrustedHTML, error) {
 
 // RenderTemplate executes the named associated template with data.
 func (t *Template) RenderTemplate(name string, data any) (TrustedHTML, error) {
-	sanitized, err := convertData(data)
+	if t == nil || t.inner == nil {
+		return TrustedHTML{}, ErrNilTemplate
+	}
+	sanitized, _, err := convertData(data, map[uintptr]bool{})
 	if err != nil {
 		return TrustedHTML{}, err
 	}
@@ -155,41 +231,57 @@ func isForbiddenStdlibEscapeType(v any) bool {
 //     html/template only recognizes its own defined string types (HTML, JS,
 //     CSS, URL) as pre-escaped, convertData translates each garden value into
 //     the matching stdlib type so it is not double-escaped or rejected. Structs
-//     containing sealed fields are projected into map[string]any so template
-//     field references (e.g. {{.Field}}) continue to resolve normally.
+//     containing sealed fields (directly or nested) are projected into
+//     map[string]any (promoting exported fields from embedded structs) so
+//     template field references (e.g. {{.Field}}) resolve normally. Structs
+//     with no sealed fields anywhere inside are returned untouched so their
+//     methods remain callable.
 //  2. Defense-in-depth rejection: while traversing the full data graph,
 //     convertData rejects any raw stdlib html/template escape type (HTML, JS,
 //     JSStr, CSS, URL, HTMLAttr, Srcset) so unhardened values cannot be
 //     smuggled past garden's type boundary even if gardenlint is bypassed.
-func convertData(data any) (any, error) {
+func convertData(data any, visiting map[uintptr]bool) (any, bool, error) {
 	if data == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	if isForbiddenStdlibEscapeType(data) {
-		return nil, fmt.Errorf("garden/html/template: raw stdlib escape type %T is forbidden; use garden sealed types", data)
+		return nil, false, fmt.Errorf("garden/html/template: raw stdlib escape type %T is forbidden; use garden sealed types", data)
 	}
 	switch v := data.(type) {
 	case TrustedHTML:
-		return stdtmpl.HTML(v.s), nil
+		return stdtmpl.HTML(v.s), true, nil
 	case TrustedScript:
-		return stdtmpl.JS(v.s), nil
+		return stdtmpl.JS(v.s), true, nil
 	case TrustedStyle:
-		return stdtmpl.CSS(v.s), nil
+		return stdtmpl.CSS(v.s), true, nil
 	case TrustedURL:
-		return stdtmpl.URL(v.String()), nil
+		return stdtmpl.URL(v.String()), true, nil
 	case TrustedResourceURL:
-		return stdtmpl.URL(v.String()), nil
+		return stdtmpl.URL(v.String()), true, nil
 	}
 
 	rv := reflect.ValueOf(data)
 	switch rv.Kind() {
 	case reflect.Map:
+		ptr := rv.Pointer()
+		if ptr != 0 {
+			if visiting[ptr] {
+				return data, false, nil
+			}
+			visiting[ptr] = true
+			defer delete(visiting, ptr)
+		}
 		out := reflect.MakeMapWithSize(reflect.MapOf(rv.Type().Key(), reflect.TypeOf((*any)(nil)).Elem()), rv.Len())
+		changed := false
 		iter := rv.MapRange()
 		for iter.Next() {
-			cv, err := convertData(iter.Value().Interface())
+			orig := iter.Value().Interface()
+			cv, ch, err := convertData(orig, visiting)
 			if err != nil {
-				return nil, err
+				return nil, false, err
+			}
+			if ch {
+				changed = true
 			}
 			if cv == nil {
 				out.SetMapIndex(iter.Key(), reflect.Zero(reflect.TypeOf((*any)(nil)).Elem()))
@@ -197,65 +289,149 @@ func convertData(data any) (any, error) {
 				out.SetMapIndex(iter.Key(), reflect.ValueOf(cv))
 			}
 		}
-		return out.Interface(), nil
+		if !changed {
+			return data, false, nil
+		}
+		return out.Interface(), true, nil
 	case reflect.Slice, reflect.Array:
+		var ptr uintptr
+		if rv.Kind() == reflect.Slice && rv.Len() > 0 {
+			ptr = rv.Pointer()
+			if ptr != 0 {
+				if visiting[ptr] {
+					return data, false, nil
+				}
+				visiting[ptr] = true
+				defer delete(visiting, ptr)
+			}
+		}
 		out := make([]any, rv.Len())
+		changed := false
 		for i := 0; i < rv.Len(); i++ {
-			cv, err := convertData(rv.Index(i).Interface())
+			cv, ch, err := convertData(rv.Index(i).Interface(), visiting)
 			if err != nil {
-				return nil, err
+				return nil, false, err
+			}
+			if ch {
+				changed = true
 			}
 			out[i] = cv
 		}
-		return out, nil
+		if !changed {
+			return data, false, nil
+		}
+		return out, true, nil
 	case reflect.Pointer:
 		if rv.IsNil() {
-			return nil, nil
+			return nil, false, nil
 		}
-		return convertData(rv.Elem().Interface())
+		ptr := rv.Pointer()
+		if ptr != 0 {
+			if visiting[ptr] {
+				return data, false, nil
+			}
+			visiting[ptr] = true
+			defer delete(visiting, ptr)
+		}
+		cv, ch, err := convertData(rv.Elem().Interface(), visiting)
+		if err != nil {
+			return nil, false, err
+		}
+		if !ch {
+			return data, false, nil
+		}
+		return cv, true, nil
 	case reflect.Struct:
-		// Check exported fields for forbidden stdlib escape types or nested garden sealed types.
 		rt := rv.Type()
 		needsMap := false
+		convertedFields := make(map[string]any, rt.NumField())
 		for i := 0; i < rt.NumField(); i++ {
 			f := rt.Field(i)
-			if !f.IsExported() {
+			if !f.IsExported() && !f.Anonymous {
+				continue
+			}
+			// Handle unexported embedded struct types by promoting only their
+			// exported fields (f.Interface() would panic on unexported fields).
+			if !f.IsExported() && f.Anonymous {
+				fvVal := rv.Field(i)
+				if fvVal.Kind() == reflect.Pointer {
+					if fvVal.IsNil() {
+						continue
+					}
+					fvVal = fvVal.Elem()
+				}
+				if fvVal.Kind() == reflect.Struct {
+					ft := fvVal.Type()
+					for j := 0; j < ft.NumField(); j++ {
+						ef := ft.Field(j)
+						if !ef.IsExported() {
+							continue
+						}
+						ev, ech, err := convertData(fvVal.Field(j).Interface(), visiting)
+						if err != nil {
+							return nil, false, err
+						}
+						if ech {
+							needsMap = true
+						}
+						if _, exists := convertedFields[ef.Name]; !exists {
+							convertedFields[ef.Name] = ev
+						}
+					}
+				}
 				continue
 			}
 			fv := rv.Field(i).Interface()
 			if isForbiddenStdlibEscapeType(fv) {
-				return nil, fmt.Errorf("garden/html/template: field %s has forbidden raw stdlib escape type %T", f.Name, fv)
+				return nil, false, fmt.Errorf("garden/html/template: field %s has forbidden raw stdlib escape type %T", f.Name, fv)
 			}
-			switch fv.(type) {
-			case TrustedHTML, TrustedScript, TrustedStyle, TrustedURL, TrustedResourceURL:
+			cv, ch, err := convertData(fv, visiting)
+			if err != nil {
+				return nil, false, err
+			}
+			if ch {
 				needsMap = true
-			default:
-				kind := reflect.ValueOf(fv).Kind()
-				if kind == reflect.Struct || kind == reflect.Map || kind == reflect.Slice || kind == reflect.Array || kind == reflect.Pointer {
-					if _, err := convertData(fv); err != nil {
-						return nil, err
+			}
+			convertedFields[f.Name] = cv
+			// Promote exported fields from anonymous (embedded) structs so
+			// {{.PromotedField}} continues to resolve after map projection.
+			if f.Anonymous {
+				if cm, ok := cv.(map[string]any); ok {
+					for k, v := range cm {
+						if _, exists := convertedFields[k]; !exists {
+							convertedFields[k] = v
+						}
+					}
+				} else {
+					fvVal := rv.Field(i)
+					if fvVal.Kind() == reflect.Pointer && !fvVal.IsNil() {
+						fvVal = fvVal.Elem()
+					}
+					if fvVal.Kind() == reflect.Struct {
+						ft := fvVal.Type()
+						for j := 0; j < ft.NumField(); j++ {
+							ef := ft.Field(j)
+							if !ef.IsExported() {
+								continue
+							}
+							if _, exists := convertedFields[ef.Name]; !exists {
+								ev, _, err := convertData(fvVal.Field(j).Interface(), visiting)
+								if err != nil {
+									return nil, false, err
+								}
+								convertedFields[ef.Name] = ev
+							}
+						}
 					}
 				}
 			}
 		}
 		if !needsMap {
-			return data, nil
+			return data, false, nil
 		}
-		m := make(map[string]any, rt.NumField())
-		for i := 0; i < rt.NumField(); i++ {
-			f := rt.Field(i)
-			if !f.IsExported() {
-				continue
-			}
-			cv, err := convertData(rv.Field(i).Interface())
-			if err != nil {
-				return nil, err
-			}
-			m[f.Name] = cv
-		}
-		return m, nil
+		return convertedFields, true, nil
 	}
-	return data, nil
+	return data, false, nil
 }
 
 // ErrNilTemplate is returned when attempting to render a nil Template.

@@ -8,7 +8,6 @@ import (
 	"io"
 	"io/fs"
 	stdlibos "os"
-	"path"
 	"strings"
 
 	"github.com/empijei/garden/internal/raw"
@@ -25,6 +24,21 @@ type TrustedPath struct {
 
 func init() {
 	raw.TrustedPath = func(s string) any { return TrustedPath{s: s} }
+	raw.TrustedEnvValue = func(s string) any { return TrustedEnvValue{s: s} }
+}
+
+// TrustedEnvValue represents an environment variable value originating from a
+// compile-time constant or an explicitly audited escape hatch.
+type TrustedEnvValue struct {
+	s string
+}
+
+// String returns the underlying environment variable value.
+func (v TrustedEnvValue) String() string { return v.s }
+
+// EnvValueFromConstant constructs a TrustedEnvValue from a compile-time string literal.
+func EnvValueFromConstant(v stringConstant) TrustedEnvValue {
+	return TrustedEnvValue{s: string(v)}
 }
 
 // String returns the underlying path string.
@@ -93,10 +107,77 @@ var (
 	ErrClosed     = stdlibos.ErrClosed
 	ErrNoDeadline = stdlibos.ErrNoDeadline
 
-	Getenv    = stdlibos.Getenv
-	LookupEnv = stdlibos.LookupEnv
-	Exit      = stdlibos.Exit
+	Getenv        = stdlibos.Getenv
+	LookupEnv     = stdlibos.LookupEnv
+	Environ       = stdlibos.Environ
+	Executable    = stdlibos.Executable
+	Getwd         = stdlibos.Getwd
+	Getpid        = stdlibos.Getpid
+	Getppid       = stdlibos.Getppid
+	Getuid        = stdlibos.Getuid
+	Geteuid       = stdlibos.Geteuid
+	Getgid        = stdlibos.Getgid
+	Getegid       = stdlibos.Getegid
+	Hostname      = stdlibos.Hostname
+	TempDir       = stdlibos.TempDir
+	UserCacheDir  = stdlibos.UserCacheDir
+	UserConfigDir = stdlibos.UserConfigDir
+	UserHomeDir   = stdlibos.UserHomeDir
+	Pipe          = stdlibos.Pipe
+	IsExist       = stdlibos.IsExist
+	IsNotExist    = stdlibos.IsNotExist
+	IsPermission  = stdlibos.IsPermission
+	IsTimeout     = stdlibos.IsTimeout
+	SameFile      = stdlibos.SameFile
+	Exit          = stdlibos.Exit
 )
+
+var dangerousExactEnvKeys = map[string]bool{
+	"BASH_ENV":      true,
+	"ENV":           true,
+	"IFS":           true,
+	"GCONV_PATH":    true,
+	"HOSTALIASES":   true,
+	"NODE_OPTIONS":  true,
+	"PYTHONPATH":    true,
+	"PYTHONINSPECT": true,
+	"PERL5OPT":      true,
+	"RUBYOPT":       true,
+}
+
+func isDangerousEnvKey(k string) bool {
+	up := strings.ToUpper(k)
+	if strings.HasPrefix(up, "LD_") || strings.HasPrefix(up, "DYLD_") {
+		return true
+	}
+	return dangerousExactEnvKeys[up]
+}
+
+// Setenv sets the value of the environment variable named by key (which must be
+// a compile-time constant) to a TrustedEnvValue. Dangerous loader/shell keys
+// (LD_*, DYLD_*, BASH_ENV, etc.), malformed keys, and NUL bytes are rejected.
+func Setenv(key stringConstant, value TrustedEnvValue) error {
+	k := string(key)
+	if k == "" || strings.ContainsAny(k, "=\x00") {
+		return fmt.Errorf("garden/os: invalid environment key %q", k)
+	}
+	if isDangerousEnvKey(k) {
+		return fmt.Errorf("garden/os: forbidden environment variable %q", k)
+	}
+	if strings.ContainsRune(value.s, '\x00') {
+		return fmt.Errorf("garden/os: NUL byte in environment value for %q", k)
+	}
+	return stdlibos.Setenv(k, value.s)
+}
+
+// Unsetenv unsets the environment variable named by a compile-time constant key.
+func Unsetenv(key stringConstant) error {
+	k := string(key)
+	if k == "" || strings.ContainsAny(k, "=\x00") {
+		return fmt.Errorf("garden/os: invalid environment key %q", k)
+	}
+	return stdlibos.Unsetenv(k)
+}
 
 func checkPerm(perm, defaultPerm FileMode) (FileMode, error) {
 	if perm == 0 {
@@ -168,7 +249,48 @@ func (r *Root) ReadFile(name string) ([]byte, error) {
 	return io.ReadAll(f)
 }
 
-func (r *Root) Remove(name string) error { return r.inner.Remove(name) }
+// ReadFileLimit reads at most maxBytes from name inside r, returning an error
+// if the file exceeds maxBytes.
+func (r *Root) ReadFileLimit(name string, maxBytes int64) ([]byte, error) {
+	if maxBytes <= 0 {
+		return nil, errors.New("garden/os: maxBytes must be positive")
+	}
+	f, err := r.inner.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("garden/os: file %q exceeds %d byte limit", name, maxBytes)
+	}
+	return data, nil
+}
+
+// ReadDir reads the named directory inside r, returning sorted directory entries.
+func (r *Root) ReadDir(name string) ([]DirEntry, error) {
+	return fs.ReadDir(r.inner.FS(), name)
+}
+
+// Chmod changes the mode of name inside r after validating perm against
+// world-writable and setuid/setgid restrictions.
+func (r *Root) Chmod(name string, perm FileMode) error {
+	p, err := checkPerm(perm, DefaultFilePerm)
+	if err != nil {
+		return err
+	}
+	return r.inner.Chmod(name, p)
+}
+
+func (r *Root) Remove(name string) error           { return r.inner.Remove(name) }
+func (r *Root) RemoveAll(name string) error        { return r.inner.RemoveAll(name) }
+func (r *Root) Rename(oldname, newname string) error { return r.inner.Rename(oldname, newname) }
+
+// Unwrap returns the underlying *os.Root for ecosystem interoperability.
+func (r *Root) Unwrap() *stdlibos.Root { return r.inner }
 
 // OpenRoot opens a nested Root strictly beneath r.
 func (r *Root) OpenRoot(subdir string) (*Root, error) {
@@ -220,36 +342,12 @@ func (r *Root) Mkdir(name string, perm FileMode) error {
 }
 
 // MkdirAll creates a directory path inside r, defaulting perm 0 to 0700.
-// Implemented on top of Root.Mkdir for Go 1.24 compatibility.
 func (r *Root) MkdirAll(name string, perm FileMode) error {
 	p, err := checkPerm(perm, DefaultDirPerm)
 	if err != nil {
 		return err
 	}
-	if name == "" || name == "." {
-		return nil
-	}
-	clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
-	if !fs.ValidPath(clean) {
-		return &PathError{Op: "mkdirall", Path: name, Err: ErrInvalid}
-	}
-	var cur string
-	for _, part := range strings.Split(clean, "/") {
-		if cur == "" {
-			cur = part
-		} else {
-			cur += "/" + part
-		}
-		if err := r.inner.Mkdir(cur, p); err != nil {
-			if errors.Is(err, ErrExist) {
-				if fi, serr := r.inner.Stat(cur); serr == nil && fi.IsDir() {
-					continue
-				}
-			}
-			return err
-		}
-	}
-	return nil
+	return r.inner.MkdirAll(name, p)
 }
 
 // Open opens a TrustedPath for reading.
@@ -292,6 +390,50 @@ func MkdirAll(name TrustedPath, perm FileMode) error {
 // Stat returns FileInfo for a TrustedPath.
 func Stat(name TrustedPath) (FileInfo, error) {
 	return stdlibos.Stat(name.s)
+}
+
+// Lstat returns FileInfo describing a TrustedPath without following symlinks.
+func Lstat(name TrustedPath) (FileInfo, error) {
+	return stdlibos.Lstat(name.s)
+}
+
+// DirFS returns a filesystem for the tree of files rooted at dir.
+func DirFS(dir TrustedPath) fs.FS {
+	return stdlibos.DirFS(dir.s)
+}
+
+// ReadDir reads the named TrustedPath directory, returning sorted entries.
+func ReadDir(name TrustedPath) ([]DirEntry, error) {
+	return stdlibos.ReadDir(name.s)
+}
+
+// Create creates or truncates a TrustedPath with 0600 permissions.
+func Create(name TrustedPath) (*File, error) {
+	return stdlibos.OpenFile(name.s, O_RDWR|O_CREATE|O_TRUNC, DefaultFilePerm)
+}
+
+// OpenFile opens a TrustedPath with safe permission checks (defaulting 0 to 0600).
+func OpenFile(name TrustedPath, flag int, perm FileMode) (*File, error) {
+	p, err := checkPerm(perm, DefaultFilePerm)
+	if err != nil {
+		return nil, err
+	}
+	return stdlibos.OpenFile(name.s, flag, p)
+}
+
+// Remove removes the named TrustedPath file or empty directory.
+func Remove(name TrustedPath) error {
+	return stdlibos.Remove(name.s)
+}
+
+// RemoveAll removes a TrustedPath and any children it contains.
+func RemoveAll(name TrustedPath) error {
+	return stdlibos.RemoveAll(name.s)
+}
+
+// Rename renames (moves) oldpath to newpath.
+func Rename(oldpath, newpath TrustedPath) error {
+	return stdlibos.Rename(oldpath.s, newpath.s)
 }
 
 // CreateTemp creates a new temporary file in dir (or the default temp dir if

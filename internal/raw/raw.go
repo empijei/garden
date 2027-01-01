@@ -14,5 +14,6 @@ var (
 	TrustedHTMLTemplate func(string) any
 	TrustedTextTemplate func(string) any
 	TrustedPath         func(string) any
+	TrustedEnvValue     func(string) any
 	TrustedRegex        func(string) any
 )

@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Philosophy &amp; Security Model — garden</title>
+  <meta name="description" content="The four load-bearing invariants behind garden: compile-time trust boundaries, auditable escape hatches, surface reduction with safe defaults, and static enforcement." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/favicon.svg" alt="" width="30" height="30" />
+        <span>garden</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="index.html">Overview</a>
+        <a class="nav-link" href="philosophy.html" aria-current="page">Philosophy</a>
+        <a class="nav-link" href="usage.html">Usage</a>
+        <a class="nav-link" href="adoption.html">Adoption</a>
+        <a class="nav-link" href="packages.html">Packages</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="action-pill" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
+        </a>
+        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet online — module pending publication)">
+          GoDoc
+          <span class="pill-badge">soon</span>
+        </a>
+      </div>
+
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" data-mobile-nav>
+      <div class="mobile-nav-links">
+        <a class="nav-link" href="index.html">Overview</a>
+        <a class="nav-link" href="philosophy.html" aria-current="page">Philosophy</a>
+        <a class="nav-link" href="usage.html">Usage</a>
+        <a class="nav-link" href="adoption.html">Adoption</a>
+        <a class="nav-link" href="packages.html">Packages</a>
+      </div>
+      <div class="mobile-nav-actions">
+        <a class="action-pill" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc <span class="pill-badge">soon</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner">
+      <div class="container">
+        <span class="eyebrow">Philosophy &amp; Security Model</span>
+        <h1>Safe by Construction, Not by Vigilance</h1>
+        <p class="lead">
+          Most security bugs in Go applications happen at the boundary between <strong>trusted developer intent</strong> and <strong>untrusted runtime input</strong>. Instead of relying on code review to catch mistakes after they are written, <code>garden</code> uses Go's type system, API surface reduction, and static analysis to make whole classes of vulnerabilities unrepresentable.
+        </p>
+      </div>
+    </section>
+
+    <div class="container doc-layout">
+      <aside class="doc-toc" aria-label="On this page">
+        <div class="toc-title">On this page</div>
+        <ul class="toc-list">
+          <li><a href="#thesis">Core Thesis</a></li>
+          <li><a href="#trust-boundaries">1. Compile-Time Trust Boundaries</a></li>
+          <li><a href="#escape-hatches">2. Auditable Escape Hatches</a></li>
+          <li><a href="#surface-reduction">3. Surface Reduction &amp; Defaults</a></li>
+          <li><a href="#static-enforcement">4. Static Enforcement</a></li>
+          <li><a href="#agent-guardrails">Post-Adoption Ratchet &amp; LLMs</a></li>
+          <li><a href="#module-architecture">Module Architecture</a></li>
+          <li><a href="#verification">Three-Layer Verification</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-content">
+        <section id="thesis">
+          <h2>Core Thesis</h2>
+          <p>
+            Traditional application security asks every engineer—and every coding agent—to remember dozens of fragile rules on every line of code: parameterize this SQL query, escape that HTML fragment, set <code>ReadHeaderTimeout</code> on this server, reject loopback IPs in that dialer, cap decompression bytes on this archive, never forget <code>DisallowUnknownFields</code>.
+          </p>
+          <p>
+            <code>garden</code> inverts that burden. Inspired by <a href="https://github.com/google/go-safeweb/tree/master/safesql" target="_blank" rel="noopener noreferrer"><code>safesql</code></a> and safe-coding design, it makes the <em>secure path the default and often the only path that compiles</em>, while keeping zero external dependencies in the library core.
+          </p>
+
+          <figure class="doc-figure">
+            <img src="assets/garden-fence.jpg" alt="A cheerful Go gopher holding a glowing golden seed packet safely inside a padlocked white picket garden fence, while grumpy spiky purple weeds are kept outside" width="1408" height="768" />
+            <figcaption>Trusted compile-time constants stay inside the fence; unverified runtime strings and unsafe primitives are stopped at the gate.</figcaption>
+          </figure>
+        </section>
+
+        <section id="trust-boundaries">
+          <h2>1. Compile-Time Trust Boundaries</h2>
+          <p>
+            Security-sensitive sinks—SQL queries, command names, HTML and templates, URLs, resource URLs, scripts, styles, regex patterns, format strings, and static file paths—never accept a raw <code>string</code>.
+          </p>
+
+          <h3>The <code>stringConstant</code> Pattern</h3>
+          <p>
+            Each package declares an unexported defined string type: <code>type stringConstant string</code>. Because Go's assignability rules only allow an <strong>untyped compile-time string constant</strong> to satisfy an unexported defined string type from another package, passing a runtime variable, <code>fmt.Sprintf(...)</code>, or dynamic concatenation fails to compile.
+          </p>
+
+          <div class="compare-grid">
+            <div class="code-card is-bad">
+              <div class="code-header">
+                <span class="code-header-label"><span class="code-status bad">Compile error</span> Runtime value</span>
+              </div>
+<pre><code><span class="tok-kw">func</span> lookup(table <span class="tok-ty">string</span>) sql.<span class="tok-ty">TrustedSQL</span> {
+    <span class="tok-kw">return</span> sql.<span class="tok-fn">New</span>(<span class="tok-str">"SELECT * FROM "</span> + table)
+}
+<span class="tok-err">// cannot use "SELECT * FROM " + table (value of type string)</span>
+<span class="tok-err">// as sql.stringConstant value in argument to sql.New</span></code></pre>
+            </div>
+            <div class="code-card is-good">
+              <div class="code-header">
+                <span class="code-header-label"><span class="code-status good">Compiles</span> Constant + combinator</span>
+              </div>
+<pre><code><span class="tok-kw">const</span> base = <span class="tok-str">"SELECT id, name FROM users"</span>
+<span class="tok-kw">func</span> lookup() sql.<span class="tok-ty">TrustedSQL</span> {
+    <span class="tok-kw">return</span> sql.<span class="tok-fn">Concat</span>(
+        sql.<span class="tok-fn">New</span>(base),
+        sql.<span class="tok-fn">New</span>(<span class="tok-str">" WHERE active = ?"</span>),
+    )
+}</code></pre>
+            </div>
+          </div>
+
+          <h3>Domain-Distinct Sealed Types</h3>
+          <p>
+            Trust is never interchangeable across contexts. Every sealed type wraps an unexported struct field (<code>struct{ s string }</code>), preventing callers from forging values with struct literals or mixing trust domains:
+          </p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sealed Type</th>
+                  <th>Package</th>
+                  <th>Trust Contract</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>TrustedSQL</code></td>
+                  <td><code>database/sql</code></td>
+                  <td>SQL query structure built from constants or <code>Concat</code>/<code>Join</code>. User values flow strictly as query parameters.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedCommand</code></td>
+                  <td><code>os/exec</code></td>
+                  <td>Executable name from a compile-time constant or explicit allowlist <code>switch</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedHTML</code></td>
+                  <td><code>html/template</code></td>
+                  <td>HTML markup safe for direct DOM/HTTP rendering (via constant, <code>HTMLEscape</code>, <code>HTMLConcat</code>, or rendered template).</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedScript</code> / <code>TrustedStyle</code></td>
+                  <td><code>html/template</code></td>
+                  <td>Script or CSS source separate from <code>TrustedHTML</code>; pair with <code>ScriptTagWithNonce</code> under strict CSP.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedTemplate</code> (HTML)</td>
+                  <td><code>html/template</code></td>
+                  <td>HTML template source; <em>distinct</em> from <code>text/template.TrustedTemplate</code> so plain text templates cannot be confused with HTML.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedTemplate</code> (Text)</td>
+                  <td><code>text/template</code></td>
+                  <td>Non-HTML template source preventing Server-Side Template Injection (SSTI).</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedURL</code></td>
+                  <td><code>net/url</code></td>
+                  <td>Safe for navigation contexts (<code>&lt;a href&gt;</code>, HTTP redirects); rejects <code>javascript:</code> and <code>data:</code> schemes.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedResourceURL</code></td>
+                  <td><code>net/url</code></td>
+                  <td>Safe for active/executable subresources (<code>&lt;script src&gt;</code>, stylesheets, <code>&lt;iframe&gt;</code>); <em>not</em> assignable from <code>TrustedURL</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedPath</code> / <code>TrustedEnvValue</code></td>
+                  <td><code>os</code></td>
+                  <td>Static filesystem paths (including roots passed to <code>os.OpenRoot</code>) and trusted environment values.</td>
+                </tr>
+                <tr>
+                  <td><code>TrustedRegex</code></td>
+                  <td><code>regexp</code></td>
+                  <td>Regular expression pattern from a constant or safely escaped via <code>regexp.FromLiteral</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Safe Combinators</h3>
+          <p>
+            When applications legitimately need dynamic composition, each package exposes invariant-preserving combinators instead of raw strings: <code>sql.Concat</code> and <code>sql.Join</code>, <code>template.HTMLConcat</code> and <code>template.HTMLEscape</code>, <code>url.ResourceWithPathSegments</code>, <code>url.SanitizeRelativePath</code>, and kernel-confined <code>os.OpenRoot</code> paired with <code>filepath.SafeRelJoin</code>.
+          </p>
+        </section>
+
+        <section id="escape-hatches">
+          <h2>2. Auditable Escape Hatches</h2>
+          <p>
+            Real-world Go codebases occasionally need to bridge legacy code during adoption or handle trusted runtime configuration (for example, a signed SQL query loaded from a verified artifact). Rather than adding a weak method like <code>FromString(string)</code> to the main package, <code>garden</code> isolates every bypass inside dedicated subpackages wired through <code>internal/raw</code>:
+          </p>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3><code>legacyconversions</code></h3>
+              <p><strong>Purpose:</strong> Temporary migration debt introduced solely by <code>gardenmigrate</code> during initial onboarding.</p>
+              <p><strong>Naming:</strong> Intentionally loud—<code>RiskilyAssumeTrustedSQL</code>, <code>RiskilyAssumeTrustedPath</code>, etc.</p>
+              <p><strong>Policy:</strong> Strictly monotonic decreasing (burndown only). Never allowed in new or modified code after baseline creation.</p>
+            </div>
+            <div class="card">
+              <h3><code>uncheckedconversions</code></h3>
+              <p><strong>Purpose:</strong> Explicitly audited runtime boundaries where compile-time constants are provably impossible.</p>
+              <p><strong>Naming:</strong> <code>Trusted*FromStringKnownToSatisfyTypeContract</code>.</p>
+              <p><strong>Policy:</strong> Restricted via <code>CODEOWNERS</code>, <code>gardenlint -allow-unchecked</code>, and <code>// garden:audit &lt;reason&gt;</code> review checks.</p>
+            </div>
+          </div>
+
+          <p style="margin-top: 16px;">
+            Packages that provide both escape-hatch subpackages: <code>database/sql</code>, <code>html/template</code>, <code>net/url</code>, <code>os</code>, <code>os/exec</code>, <code>regexp</code>, and <code>text/template</code>. Because no bypass ever lives in a main package, every single one is trivially greppable, assignable to security reviewers via <code>CODEOWNERS</code>, and policed by <code>gardenlint</code> and <code>gardenreview</code>.
+          </p>
+        </section>
+
+        <section id="surface-reduction">
+          <h2>3. Surface Reduction &amp; Safe Defaults</h2>
+          <p>
+            Insecure APIs are <strong>omitted entirely</strong>, not merely marked deprecated:
+          </p>
+          <ul>
+            <li><strong>No broken crypto or unauthenticated modes:</strong> <code>crypto/md5</code>, <code>crypto/sha1</code>, <code>crypto/des</code>, <code>crypto/rc4</code>, <code>crypto/dsa</code>, CBC/CFB/OFB/CTR modes, PKCS#1 v1.5 RSA encryption/signing, and <code>math/rand</code> are excluded and banned.</li>
+            <li><strong>No global mutable singletons or implicit <code>init()</code> side effects:</strong> <code>http.DefaultServeMux</code>, <code>http.DefaultClient</code>, and stdlib <code>net/http/pprof</code>'s automatic route registration are gone. Callers construct explicit servers/clients and mount <code>pprof.Register(adminMux)</code> on an internal listener.</li>
+            <li><strong>No unsafe serialization or legacy remote surfaces:</strong> <code>encoding/gob</code>, <code>net/http/cgi</code>, <code>net/http/fcgi</code>, <code>net/rpc</code>, <code>plugin</code>, <code>syscall</code>, <code>C</code> (cgo), and <code>unsafe</code> are banned by <code>gardenlint</code>.</li>
+            <li><strong>Hardened defaults out of the box:</strong>
+              <ul>
+                <li>Mandatory HTTP server and dial timeouts (Slowloris &amp; hanging-connection protection).</li>
+                <li>SSRF-blocking dialers validating resolved IPs inside <code>ControlContext</code> (denying loopback, RFC1918, link-local, and cloud metadata ranges unless explicitly allowlisted).</li>
+                <li>TLS 1.3 by default (TLS 1.2 floor with ECDHE AEAD suites only; <code>InsecureSkipVerify</code> omitted).</li>
+                <li><code>os.Root</code>-confined filesystem and archive extraction blocking Zip Slip, symlinks, hardlinks, and device escapes.</li>
+                <li>Size-bounded decoders: JSON (10 MiB, <code>DisallowUnknownFields</code>, trailing-token rejection), XML (4 MiB, depth 128, no <code>DOCTYPE</code>/<code>ENTITY</code>), CSV (10 MiB, 100k records, formula neutralization), gzip/flate/zlib (64 MiB), and bounded <code>mime/multipart</code> &amp; <code>net/mail</code>.</li>
+                <li><code>web.dev/security</code> headers via <code>SecurityHeaders</code> middleware (with <code>Report-Only</code> rollout), Fetch Metadata <code>ResourceIsolation</code>, <code>HostValidation</code>, and Go 1.25's native <code>http.CrossOriginProtection</code>.</li>
+              </ul>
+            </li>
+            <li><strong>Drop-in compatibility where safe:</strong> Benign types, errors, and constants are re-exported via Go type aliases (<code>type T = stdlib.T</code>) and standard interfaces (<code>http.Handler</code>, <code>http.ResponseWriter</code>) are preserved so adoption stays idiomatic.</li>
+          </ul>
+        </section>
+
+        <section id="static-enforcement">
+          <h2>4. Static Enforcement (<code>gardenlint</code>)</h2>
+          <p>
+            A hardened library only protects a repository if callers cannot accidentally import the unhardened stdlib package or smuggle a runtime string around the type system. The companion <code>go/analysis</code> linter <code>cmd/gardenlint</code> closes every remaining bypass loop:
+          </p>
+          <ul>
+            <li><strong>Import policing:</strong> Flags direct imports of all 32 replaced stdlib packages and all 20 outright banned packages, plus unapproved <code>legacyconversions</code> and <code>uncheckedconversions</code> imports (supporting granular <code>-allow-stdlib</code> exemptions where needed).</li>
+            <li><strong>Closing the Go generics <code>~string</code> bypass:</strong> In Go, passing a constructor accepting <code>stringConstant</code> as a function value into a generic helper constrained by <code>~string</code> would otherwise let callers feed a runtime <code>string</code> into it. <code>gardenlint</code> detects and rejects constructor-as-value smuggling and generic instantiation over unexported <code>stringConstant</code> types.</li>
+            <li><strong>Safe <code>http.ResponseWriter</code> enforcement:</strong> Because <code>garden/net/http</code> preserves the standard <code>http.ResponseWriter</code> interface, <code>gardenlint</code> bans raw writes (<code>w.Write</code>, <code>io.WriteString</code>, <code>fmt.Fprint*</code>, <code>io.Copy</code>, and widening to <code>io.Writer</code> outside <code>garden/net/http</code>) in favor of typed helpers like <code>WriteHTML</code>, <code>WriteTemplate</code>, <code>WriteJSON</code>, <code>WriteText</code>, and <code>ServeSafeFile</code>.</li>
+            <li><strong>Baseline &amp; diff-aware ratchets:</strong> Supports <code>-baseline=.garden-baseline.json</code> and <code>-diff=origin/main...HEAD</code> so pre-existing migration debt stays quiet while every newly introduced escape hatch fails immediately.</li>
+          </ul>
+        </section>
+
+        <section id="agent-guardrails">
+          <h2>Post-Adoption Ratchet &amp; Coding-Agent Defense in Depth</h2>
+          <p>
+            When a compile error appears, both hurried developers and autonomous coding agents are strongly tempted to reach for <code>legacyconversions</code> or <code>uncheckedconversions</code> to make the build turn green. <code>garden</code> defends against that instinct at four independent layers:
+          </p>
+          <ol>
+            <li><strong>Package &amp; symbol doc comments:</strong> Conversion subpackages warn readers directly in GoDoc that they must never be used in new code or to silence compiler errors.</li>
+            <li><strong>Repository instructions (<code>templates/AGENTS.md.tmpl</code>):</strong> Drop-in policy for <code>AGENTS.md</code> / <code>CLAUDE.md</code> explicitly forbidding new <code>legacyconversions</code> and autonomous <code>uncheckedconversions</code>, paired with safe-idiom quick references.</li>
+            <li><strong>Agent skills (<code>skills/</code>):</strong> Dedicated workflows (<code>garden-adopt</code>, <code>garden-burndown</code>, <code>garden-headers-rollout</code>) steer coding agents to refactor to safe APIs and stop for human review if truly blocked.</li>
+            <li><strong>Self-correcting CI &amp; PR gates:</strong> Actionable <code>gardenlint</code> diagnostics point straight to the safe replacement, while <code>gardenreview</code> annotates diffs, requires <code>// garden:audit &lt;reason&gt;</code> on new <code>uncheckedconversions</code>, and flags manual inflation of <code>.garden-baseline.json</code>.</li>
+          </ol>
+        </section>
+
+        <section id="module-architecture">
+          <h2>Module Architecture &amp; Zero-Dependency Core</h2>
+          <p>
+            <code>garden</code> splits its modules deliberately so consuming the library never drags in analysis frameworks or HTTP collectors:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>Go Version</th>
+                  <th>External Deps</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>github.com/empijei/garden</code></td>
+                  <td>Go 1.25+</td>
+                  <td><strong>0</strong></td>
+                  <td>All 32 hardened stdlib replacement packages + escape-hatch subpackages + <code>internal/raw</code>. Relies on native Go 1.25 <code>os.Root</code> and <code>net/http.CrossOriginProtection</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>github.com/empijei/garden/cmd</code></td>
+                  <td>Go 1.26+</td>
+                  <td><code>golang.org/x/tools</code></td>
+                  <td>Static analysis &amp; adoption CLIs: <code>gardenlint</code>, <code>gardenmigrate</code>, and <code>gardenreview</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>github.com/empijei/garden/reporting</code></td>
+                  <td>Go 1.25+</td>
+                  <td><strong>0</strong></td>
+                  <td>Standalone collector library &amp; <code>reporting-collector</code> binary for W3C Reporting API v1 (<code>application/reports+json</code>) and legacy CSP reports.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="verification">
+          <h2>Three-Layer Verification Strategy</h2>
+          <p>Every package in <code>garden</code> is verified across three complementary test suites:</p>
+          <div class="grid-3">
+            <div class="card">
+              <h3>1. Compile-Fail Tests</h3>
+              <p><code>internal/compiletest</code> asserts that unsafe calls (runtime SQL strings, forged structs, mixing <code>TrustedURL</code> with <code>TrustedResourceURL</code>, non-constant format strings) fail to compile.</p>
+            </div>
+            <div class="card">
+              <h3>2. Adversarial Runtime Tests</h3>
+              <p>Security-focused tests attempt Zip Slip, path traversal, symlink escapes, SSRF to loopback/metadata IPs, Billion Laughs XML, gzip bombs, CSV formulas, CRLF injection, and weak TLS/RSA.</p>
+            </div>
+            <div class="card">
+              <h3>3. Linter Suites</h3>
+              <p><code>gardenlint</code> <code>analysistest</code> fixtures verify banned/replaced imports, <code>~string</code> generic smuggling, raw <code>ResponseWriter</code> writes, baseline quotas, and diff-aware ratchet enforcement.</p>
+            </div>
+          </div>
+
+          <div class="callout" style="margin-top: 24px;">
+            <div class="callout-title">Next Steps</div>
+            <p>
+              Ready to write hardened Go code? Continue to the <a href="usage.html"><strong>Usage Cookbook</strong></a> for complete greenfield examples across every domain, or jump to <a href="adoption.html"><strong>Adoption &amp; CLI Reference</strong></a> to migrate an existing repository incrementally.
+            </p>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="assets/favicon.svg" alt="" width="28" height="28" />
+            <span>garden</span>
+          </a>
+          <p>A hardened, zero-dependency replacement for the Go standard library targeting Go 1.25+.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="philosophy.html">Philosophy &amp; Security Model</a></li>
+            <li><a href="usage.html">Usage Cookbook</a></li>
+            <li><a href="adoption.html">Adoption &amp; CLI Reference</a></li>
+            <li><a href="packages.html">Packages &amp; Policy Matrix</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Links</h4>
+          <ul>
+            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc (not yet online)</a></li>
+            <li><a href="https://github.com/empijei/garden/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
+            <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Modules</h4>
+          <ul>
+            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer"><code>garden/reporting</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/skills" target="_blank" rel="noopener noreferrer"><code>skills/</code> (Agent guides)</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Licensed under the <a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a>.</span>
+        <span>Local docs tip: run <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code> until <code>pkg.go.dev</code> is live.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -29,17 +30,22 @@ const (
 
 // Report is the normalized representation of a browser security violation report.
 type Report struct {
-	Type               string    `json:"type"`
-	Age                int64     `json:"age,omitempty"`
-	URL                string    `json:"url,omitempty"`
-	UserAgent          string    `json:"user_agent,omitempty"`
-	EffectiveDirective string    `json:"effective_directive,omitempty"`
-	BlockedURL         string    `json:"blocked_url,omitempty"`
-	Disposition        string    `json:"disposition,omitempty"`
-	StatusCode         int       `json:"status_code,omitempty"`
-	Sample             string    `json:"sample,omitempty"`
-	RawBody            string    `json:"raw_body,omitempty"`
-	ReceivedAt         time.Time `json:"received_at"`
+	Type                string    `json:"type"`
+	Age                 int64     `json:"age,omitempty"`
+	URL                 string    `json:"url,omitempty"`
+	UserAgent           string    `json:"user_agent,omitempty"`
+	EffectiveDirective  string    `json:"effective_directive,omitempty"`
+	BlockedURL          string    `json:"blocked_url,omitempty"`
+	Disposition         string    `json:"disposition,omitempty"`
+	StatusCode          int       `json:"status_code,omitempty"`
+	Sample              string    `json:"sample,omitempty"`
+	BodyType            string    `json:"body_type,omitempty"`
+	SourceFile          string    `json:"source_file,omitempty"`
+	PreviousResponseURL string    `json:"previous_response_url,omitempty"`
+	NextResponseURL     string    `json:"next_response_url,omitempty"`
+	FeatureID           string    `json:"feature_id,omitempty"`
+	RawBody             string    `json:"raw_body,omitempty"`
+	ReceivedAt          time.Time `json:"received_at"`
 }
 
 // Sink receives batches of validated, sanitized security reports.
@@ -172,10 +178,56 @@ func extractOrigin(raw string) string {
 
 // Config configures a Collector handler.
 type Config struct {
-	Sink            Sink
-	MaxBodyBytes    int64
-	MaxReports      int
-	AllowedOrigins  []string
+	Sink           Sink
+	MaxBodyBytes   int64
+	MaxReports     int
+	AllowedOrigins []string
+	// RateLimiter, if non-nil, is called before reading the request body.
+	// Returning false rejects the request with 429 Too Many Requests.
+	RateLimiter func(*http.Request) bool
+}
+
+// NewIPRateLimiter returns a bounded fixed-window per-client-IP rate limiter
+// suitable for Config.RateLimiter on public reporting endpoints.
+func NewIPRateLimiter(maxPerWindow int, window time.Duration) func(*http.Request) bool {
+	if maxPerWindow <= 0 {
+		maxPerWindow = 60
+	}
+	if window <= 0 {
+		window = time.Minute
+	}
+	type bucket struct {
+		count int
+		reset time.Time
+	}
+	var mu sync.Mutex
+	buckets := map[string]*bucket{}
+	return func(r *http.Request) bool {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+		now := time.Now()
+		mu.Lock()
+		defer mu.Unlock()
+		if len(buckets) > 10_000 {
+			for k, b := range buckets {
+				if now.After(b.reset) {
+					delete(buckets, k)
+				}
+			}
+		}
+		b, ok := buckets[host]
+		if !ok || now.After(b.reset) {
+			buckets[host] = &bucket{count: 1, reset: now.Add(window)}
+			return true
+		}
+		if b.count >= maxPerWindow {
+			return false
+		}
+		b.count++
+		return true
+	}
 }
 
 // NewHandler builds a hardened http.Handler ingesting Reporting API v1
@@ -217,6 +269,10 @@ func NewHandler(cfg Config) http.Handler {
 		if r.Method != http.MethodPost {
 			h.Set("Allow", "POST")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if cfg.RateLimiter != nil && !cfg.RateLimiter(r) {
+			http.Error(w, "too many requests", http.StatusTooManyRequests)
 			return
 		}
 
@@ -272,11 +328,16 @@ type reportingAPIEnvelope struct {
 }
 
 type reportingAPIBody struct {
-	EffectiveDirective string `json:"effectiveDirective"`
-	BlockedURL         string `json:"blockedURL"`
-	Disposition        string `json:"disposition"`
-	StatusCode         int    `json:"statusCode"`
-	Sample             string `json:"sample"`
+	EffectiveDirective  string `json:"effectiveDirective"`
+	BlockedURL          string `json:"blockedURL"`
+	Disposition         string `json:"disposition"`
+	StatusCode          int    `json:"statusCode"`
+	Sample              string `json:"sample"`
+	Type                string `json:"type"`
+	SourceFile          string `json:"sourceFile"`
+	PreviousResponseURL string `json:"previousResponseURL"`
+	NextResponseURL     string `json:"nextResponseURL"`
+	FeatureID           string `json:"featureId"`
 }
 
 func parseReportingAPIv1(data []byte, maxReports int, now time.Time) ([]Report, error) {
@@ -292,17 +353,22 @@ func parseReportingAPIv1(data []byte, maxReports int, now time.Time) ([]Report, 
 		var body reportingAPIBody
 		_ = json.Unmarshal(env.Body, &body)
 		out = append(out, Report{
-			Type:               scrub(env.Type),
-			Age:                env.Age,
-			URL:                scrub(env.URL),
-			UserAgent:          scrub(env.UserAgent),
-			EffectiveDirective: scrub(body.EffectiveDirective),
-			BlockedURL:         scrub(body.BlockedURL),
-			Disposition:        scrub(body.Disposition),
-			StatusCode:         body.StatusCode,
-			Sample:             scrub(body.Sample),
-			RawBody:            scrub(string(env.Body)),
-			ReceivedAt:         now,
+			Type:                scrub(env.Type),
+			Age:                 env.Age,
+			URL:                 scrub(env.URL),
+			UserAgent:           scrub(env.UserAgent),
+			EffectiveDirective:  scrub(body.EffectiveDirective),
+			BlockedURL:          scrub(body.BlockedURL),
+			Disposition:         scrub(body.Disposition),
+			StatusCode:          body.StatusCode,
+			Sample:              scrub(body.Sample),
+			BodyType:            scrub(body.Type),
+			SourceFile:          scrub(body.SourceFile),
+			PreviousResponseURL: scrub(body.PreviousResponseURL),
+			NextResponseURL:     scrub(body.NextResponseURL),
+			FeatureID:           scrub(body.FeatureID),
+			RawBody:             scrub(string(env.Body)),
+			ReceivedAt:          now,
 		})
 	}
 	return out, nil
@@ -346,15 +412,24 @@ func parseLegacyCSP(data []byte, now time.Time) ([]Report, error) {
 	}}, nil
 }
 
+func isControlOrBidi(r rune) bool {
+	if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+		return true
+	}
+	if r == 0x2028 || r == 0x2029 {
+		return true
+	}
+	return (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069)
+}
+
 func scrub(s string) string {
 	const maxFieldLen = 1024
 	if len(s) > maxFieldLen {
 		s = s[:maxFieldLen]
 	}
-	var b strings.Builder
 	needs := false
-	for i := 0; i < len(s); i++ {
-		if s[i] < 0x20 || s[i] == 0x7f {
+	for _, r := range s {
+		if isControlOrBidi(r) {
 			needs = true
 			break
 		}
@@ -362,26 +437,38 @@ func scrub(s string) string {
 	if !needs {
 		return s
 	}
+	var b strings.Builder
 	b.Grow(len(s) + 8)
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c == '\n' {
+	for _, r := range s {
+		switch r {
+		case '\n':
 			b.WriteString(`\n`)
-		} else if c == '\r' {
+		case '\r':
 			b.WriteString(`\r`)
-		} else if c == '\t' {
+		case '\t':
 			b.WriteString(`\t`)
-		} else if c == 0x1b {
+		case 0x1b:
 			b.WriteString(`\x1b`)
-		} else if c < 0x20 || c == 0x7f {
-			b.WriteString(`\x`)
-			h := strconv.FormatUint(uint64(c), 16)
-			if len(h) == 1 {
-				b.WriteByte('0')
+		default:
+			if isControlOrBidi(r) {
+				if r <= 0xff {
+					b.WriteString(`\x`)
+					h := strconv.FormatUint(uint64(r), 16)
+					if len(h) == 1 {
+						b.WriteByte('0')
+					}
+					b.WriteString(h)
+				} else {
+					b.WriteString(`\u`)
+					h := strconv.FormatUint(uint64(r), 16)
+					for len(h) < 4 {
+						h = "0" + h
+					}
+					b.WriteString(h)
+				}
+			} else {
+				b.WriteRune(r)
 			}
-			b.WriteString(h)
-		} else {
-			b.WriteByte(c)
 		}
 	}
 	return b.String()

@@ -89,10 +89,6 @@ func NewDecoderWithLimits(r io.Reader, maxBytes int64, maxDepth int) (*stdxml.De
 }
 
 func validateXML(data []byte, maxDepth int) error {
-	upper := bytes.ToUpper(data)
-	if bytes.Contains(upper, []byte("<!DOCTYPE")) || bytes.Contains(upper, []byte("<!ENTITY")) {
-		return ErrDirectiveBlocked
-	}
 	dec := stdxml.NewDecoder(bytes.NewReader(data))
 	dec.Entity = map[string]string{}
 	depth := 0
@@ -104,7 +100,12 @@ func validateXML(data []byte, maxDepth int) error {
 		if err != nil {
 			return err
 		}
-		switch tok.(type) {
+		switch t := tok.(type) {
+		case stdxml.Directive:
+			upper := bytes.ToUpper(bytes.TrimSpace([]byte(t)))
+			if bytes.HasPrefix(upper, []byte("DOCTYPE")) || bytes.HasPrefix(upper, []byte("ENTITY")) {
+				return ErrDirectiveBlocked
+			}
 		case stdxml.StartElement:
 			depth++
 			if depth > maxDepth {

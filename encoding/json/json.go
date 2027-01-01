@@ -18,18 +18,25 @@ const DefaultMaxBytes int64 = 10 << 20
 var ErrInputTooLarge = errors.New("garden/encoding/json: input exceeds maximum size")
 
 type (
-	RawMessage  = stdjson.RawMessage
-	Number      = stdjson.Number
-	Marshaler   = stdjson.Marshaler
-	Unmarshaler = stdjson.Unmarshaler
-	Encoder     = stdjson.Encoder
-	Decoder     = stdjson.Decoder
+	RawMessage            = stdjson.RawMessage
+	Number                = stdjson.Number
+	Marshaler             = stdjson.Marshaler
+	Unmarshaler           = stdjson.Unmarshaler
+	Encoder               = stdjson.Encoder
+	Decoder               = stdjson.Decoder
+	SyntaxError           = stdjson.SyntaxError
+	UnmarshalTypeError    = stdjson.UnmarshalTypeError
+	MarshalerError        = stdjson.MarshalerError
+	InvalidUnmarshalError = stdjson.InvalidUnmarshalError
 )
 
 var (
 	Marshal       = stdjson.Marshal
 	MarshalIndent = stdjson.MarshalIndent
 	NewEncoder    = stdjson.NewEncoder
+	Compact       = stdjson.Compact
+	Indent        = stdjson.Indent
+	HTMLEscape    = stdjson.HTMLEscape
 	Valid         = stdjson.Valid
 )
 
@@ -37,6 +44,13 @@ var (
 // and forbidding trailing JSON tokens.
 func Unmarshal(data []byte, v any) error {
 	return UnmarshalLenient(data, DefaultMaxBytes, false, v)
+}
+
+// UnmarshalAllowUnknown decodes data into v enforcing DefaultMaxBytes and
+// forbidding trailing JSON tokens, while permitting unknown fields for
+// forward-compatible API clients.
+func UnmarshalAllowUnknown(data []byte, v any) error {
+	return UnmarshalLenient(data, DefaultMaxBytes, true, v)
 }
 
 // UnmarshalLenient decodes data into v with an explicit byte limit and optional
@@ -61,26 +75,57 @@ func UnmarshalLenient(data []byte, maxBytes int64, allowUnknown bool, v any) err
 	return nil
 }
 
-// NewDecoder reads at most DefaultMaxBytes from r and returns a strict Decoder
-// with DisallowUnknownFields enabled.
+type byteLimitReader struct {
+	r         io.Reader
+	remaining int64
+	exceeded  bool
+}
+
+func (l *byteLimitReader) Read(p []byte) (int, error) {
+	if l.exceeded {
+		return 0, ErrInputTooLarge
+	}
+	if l.remaining <= 0 {
+		var probe [1]byte
+		n, err := l.r.Read(probe[:])
+		if n > 0 {
+			l.exceeded = true
+			return 0, ErrInputTooLarge
+		}
+		if err != nil {
+			return 0, err
+		}
+		return 0, io.EOF
+	}
+	if int64(len(p)) > l.remaining+1 {
+		p = p[:l.remaining+1]
+	}
+	n, err := l.r.Read(p)
+	if int64(n) > l.remaining {
+		l.exceeded = true
+		l.remaining = 0
+		return 0, ErrInputTooLarge
+	}
+	l.remaining -= int64(n)
+	return n, err
+}
+
+// NewDecoder returns a streaming strict Decoder with DisallowUnknownFields
+// enabled that enforces DefaultMaxBytes without reading the entire stream upfront.
 func NewDecoder(r io.Reader) (*Decoder, error) {
 	return NewDecoderWithLimit(r, DefaultMaxBytes)
 }
 
-// NewDecoderWithLimit reads at most maxBytes from r (returning ErrInputTooLarge
-// if more data is present) and returns a strict Decoder.
+// NewDecoderWithLimit returns a streaming strict Decoder that returns
+// ErrInputTooLarge if more than maxBytes are read from r.
 func NewDecoderWithLimit(r io.Reader, maxBytes int64) (*Decoder, error) {
+	if r == nil {
+		return nil, errors.New("garden/encoding/json: nil reader")
+	}
 	if maxBytes <= 0 {
 		return nil, errors.New("garden/encoding/json: maxBytes must be positive")
 	}
-	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > maxBytes {
-		return nil, fmt.Errorf("%w: exceeds %d bytes", ErrInputTooLarge, maxBytes)
-	}
-	dec := stdjson.NewDecoder(bytes.NewReader(data))
+	dec := stdjson.NewDecoder(&byteLimitReader{r: r, remaining: maxBytes})
 	dec.DisallowUnknownFields()
 	return dec, nil
 }

@@ -19,8 +19,9 @@ Use this skill to systematically replace `legacyconversions` debt with proper co
    - **`net/url` (`RiskilyAssumeTrustedURL` / `RiskilyAssumeTrustedResourceURL`)**: Use `url.ParseHTTPS`, `url.ParseHTTPOrHTTPS`, `url.SanitizeRelativePath` (for same-origin redirects), or `url.ResourceWithPathSegments` (for `<script src>` / subresource paths).
    - **`html/template` & `text/template`**: Replace runtime HTML strings with `template.HTMLEscape` or compiled templates rendering `TrustedHTML`. Keep `text/template` strictly for non-HTML output.
    - **`regexp` (`RiskilyAssumeTrustedRegex`)**: Use `regexp.FromConstant` for fixed patterns or `regexp.FromLiteral` when matching user text literally.
-   - **Last resort**: If a runtime string is genuinely trusted configuration that cannot be made constant or parsed (e.g., a signed SQL query loaded from a trusted artifact), document the invariant and move it to `uncheckedconversions` with explicit `-allow-unchecked` review — never leave it in `legacyconversions`.
+   - **Last resort**: **Never** add new `legacyconversions` or `uncheckedconversions` autonomously to silence a compile error. If a runtime string is genuinely trusted configuration that cannot be made constant or parsed (e.g., a signed SQL query loaded from a trusted artifact), stop and ask a human security reviewer before moving it to `uncheckedconversions` with a `// garden:audit <reason>` comment and explicit `-allow-unchecked` review.
 3. **Verify and tighten the ratchet**
-   - Run `go test -race ./...` and `gardenlint -allow-legacy ./...`.
-   - Run `gardenmigrate burndown .` and lower `-max=<N>` in CI to match the new lower count.
-   - When `legacy_count` reaches `0`, remove `-allow-legacy` from `gardenlint` so legacy escape hatches are permanently banned.
+   - Run `go test -race ./...`.
+   - Regenerate and shrink `.garden-baseline.json`: `gardenmigrate burndown -write-baseline=.garden-baseline.json .` (verify net diff is strictly removals).
+   - Run `gardenlint -baseline=.garden-baseline.json ./...`.
+   - When `legacy_count` reaches `0`, remove `.garden-baseline.json` (or drop `-baseline` / `-allow-legacy`) so legacy escape hatches are permanently banned.

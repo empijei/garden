@@ -131,6 +131,16 @@ func (db *DB) SetConnMaxLifetime(d time.Duration)          { db.inner.SetConnMax
 func (db *DB) SetMaxIdleConns(n int)                       { db.inner.SetMaxIdleConns(n) }
 func (db *DB) SetMaxOpenConns(n int)                       { db.inner.SetMaxOpenConns(n) }
 
+func (db *DB) Unwrap() *stdsql.DB { return db.inner }
+
+func (db *DB) Begin() (*Tx, error) {
+	tx, err := db.inner.Begin()
+	if err != nil {
+		return nil, err
+	}
+	return &Tx{inner: tx}, nil
+}
+
 func (db *DB) BeginTx(ctx context.Context, opts *TxOptions) (*Tx, error) {
 	tx, err := db.inner.BeginTx(ctx, opts)
 	if err != nil {
@@ -194,6 +204,14 @@ type Tx struct {
 
 func (tx *Tx) Commit() error   { return tx.inner.Commit() }
 func (tx *Tx) Rollback() error { return tx.inner.Rollback() }
+
+func (tx *Tx) Stmt(stmt *Stmt) *Stmt {
+	return &Stmt{inner: tx.inner.Stmt(stmt.inner)}
+}
+
+func (tx *Tx) StmtContext(ctx context.Context, stmt *Stmt) *Stmt {
+	return &Stmt{inner: tx.inner.StmtContext(ctx, stmt.inner)}
+}
 
 func (tx *Tx) QueryContext(ctx context.Context, query TrustedSQL, args ...any) (*Rows, error) {
 	return tx.inner.QueryContext(ctx, query.s, args...)

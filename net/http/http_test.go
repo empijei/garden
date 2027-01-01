@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	gardentls "github.com/empijei/garden/crypto/tls"
 	"github.com/empijei/garden/html/template"
 	"github.com/empijei/garden/internal/compiletest"
 	"github.com/empijei/garden/net/http"
@@ -128,6 +129,72 @@ func TestClientSSRFAndServerValidation(t *testing.T) {
 	}
 	if err := srv.SetWriteTimeout(0); err == nil {
 		t.Fatal("expected SetWriteTimeout(0) to fail")
+	}
+	if err := srv.SetTLSConfig(gardentls.NewConfig()); err != nil {
+		t.Fatalf("SetTLSConfig with garden/crypto/tls.Config failed: %v", err)
+	}
+}
+
+func TestWriteBytesStreamDownloadAndAPIServer(t *testing.T) {
+	rec := httptest.NewRecorder()
+	if err := http.WriteBytes(rec, http.StatusOK, "text/csv; charset=utf-8", []byte("a,b\n1,2\n")); err != nil {
+		t.Fatalf("WriteBytes: %v", err)
+	}
+	if rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("WriteBytes headers = %v", rec.Header())
+	}
+	// Active types must be rejected.
+	for _, badCT := range []string{"text/html", "image/svg+xml", "application/javascript"} {
+		badRec := httptest.NewRecorder()
+		var err error
+		switch badCT {
+		case "text/html":
+			err = http.WriteBytes(badRec, http.StatusOK, "text/html", []byte("<b>no</b>"))
+		case "image/svg+xml":
+			_, err = http.Stream(badRec, http.StatusOK, "image/svg+xml", strings.NewReader("<svg/>"))
+		case "application/javascript":
+			err = http.WriteBytes(badRec, http.StatusOK, "application/javascript", []byte("alert(1)"))
+		}
+		if !errors.Is(err, http.ErrDisallowedMediaType) {
+			t.Errorf("expected ErrDisallowedMediaType for %s, got %v", badCT, err)
+		}
+	}
+
+	sRec := httptest.NewRecorder()
+	n, err := http.Stream(sRec, http.StatusOK, "text/event-stream", strings.NewReader("data: hi\n\n"))
+	if err != nil || n != 10 {
+		t.Fatalf("Stream = %d, %v", n, err)
+	}
+
+	dRec := httptest.NewRecorder()
+	_, err = http.WriteDownload(dRec, "../../evil\";\r\nreport.pdf", strings.NewReader("pdfdata"))
+	if err != nil {
+		t.Fatalf("WriteDownload: %v", err)
+	}
+	cd := dRec.Header().Get("Content-Disposition")
+	if cd != `attachment; filename="evilreport.pdf"` {
+		t.Fatalf("Content-Disposition = %q", cd)
+	}
+	if dRec.Header().Get("Content-Type") != "application/octet-stream" {
+		t.Fatalf("Content-Type = %q", dRec.Header().Get("Content-Type"))
+	}
+
+	// NewAPIServer omits CSP/CSRF blocking while preserving nosniff.
+	apiSrv := http.NewAPIServer("127.0.0.1:0", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.WriteNoContent(w, http.StatusOK)
+	}))
+	apiRec := httptest.NewRecorder()
+	apiReq := httptest.NewRequest(http.MethodPost, "https://api.example.com/v1", nil)
+	apiReq.Header.Set("Sec-Fetch-Site", "cross-site")
+	apiSrv.Unwrap().Handler.ServeHTTP(apiRec, apiReq)
+	if apiRec.Code != http.StatusOK {
+		t.Fatalf("NewAPIServer blocked cross-site request: %d", apiRec.Code)
+	}
+	if apiRec.Header().Get("Content-Security-Policy") != "" {
+		t.Fatalf("NewAPIServer unexpectedly set CSP: %q", apiRec.Header().Get("Content-Security-Policy"))
+	}
+	if apiRec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("NewAPIServer missing nosniff")
 	}
 }
 

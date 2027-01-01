@@ -140,7 +140,7 @@ func findUser(ctx context.Context, db *sql.DB, id int64) {
 
 ### 2. Adopting in an Existing Codebase (Ratchet Migration)
 
-Install the tooling from the separate `cmd` module (so your application keeps zero extra runtime dependencies):
+Install the tooling from the separate `cmd` module (requires Go 1.26+ for `golang.org/x/tools v0.54.0`; the root `garden` library targets Go 1.25+ with zero external dependencies):
 
 ```bash
 cd cmd

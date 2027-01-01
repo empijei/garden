@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net"
 
+	gardennet "github.com/empijei/garden/net"
 	gardenos "github.com/empijei/garden/os"
 )
 
@@ -21,6 +22,7 @@ const (
 
 type (
 	Certificate     = stdtls.Certificate
+	ClientHelloInfo = stdtls.ClientHelloInfo
 	ConnectionState = stdtls.ConnectionState
 	Conn            = stdtls.Conn
 	ClientAuthType  = stdtls.ClientAuthType
@@ -74,6 +76,38 @@ func (c *Config) SetClientAuth(auth ClientAuthType)     { c.inner.ClientAuth = a
 func (c *Config) SetNextProtos(protos ...string)        { c.inner.NextProtos = protos }
 func (c *Config) MinVersion() uint16                    { return c.inner.MinVersion }
 
+func (c *Config) SetGetCertificate(fn func(*ClientHelloInfo) (*Certificate, error)) {
+	c.inner.GetCertificate = fn
+}
+
+func (c *Config) SetGetConfigForClient(fn func(*ClientHelloInfo) (*Config, error)) {
+	if fn == nil {
+		c.inner.GetConfigForClient = nil
+		return
+	}
+	c.inner.GetConfigForClient = func(chi *ClientHelloInfo) (*stdtls.Config, error) {
+		cfg, err := fn(chi)
+		if err != nil || cfg == nil {
+			return nil, err
+		}
+		return cfg.stdConfig(), nil
+	}
+}
+
+func (c *Config) SetVerifyPeerCertificate(fn func(rawCerts [][]byte, verifiedChains [][]*x509.Certificate) error) {
+	c.inner.VerifyPeerCertificate = fn
+}
+
+func (c *Config) SetVerifyConnection(fn func(ConnectionState) error) {
+	c.inner.VerifyConnection = fn
+}
+
+// CloneStdConfig returns a hardened *crypto/tls.Config clone enforcing
+// InsecureSkipVerify=false, MinVersion>=TLS 1.2, and safe TLS 1.2 cipher suites.
+func (c *Config) CloneStdConfig() *stdtls.Config {
+	return c.stdConfig()
+}
+
 func (c *Config) stdConfig() *stdtls.Config {
 	if c == nil || c.inner == nil {
 		return &stdtls.Config{
@@ -92,17 +126,55 @@ func (c *Config) stdConfig() *stdtls.Config {
 	return clone
 }
 
-// DialContext connects to addr over TLS using cfg (defaulting to TLS 1.3 min).
+// DialContext connects to addr over TLS using garden/net.NewDialer() (mandatory
+// dial timeout and SSRF IP blocklist) and cfg (defaulting to TLS 1.3 min).
 func DialContext(ctx context.Context, network, addr string, cfg *Config) (*Conn, error) {
+	return DialContextWithSafeDialer(ctx, gardennet.NewDialer(), network, addr, cfg)
+}
+
+// DialContextWithSafeDialer dials addr using dialer (SSRF-aware with mandatory
+// timeout) and performs a TLS handshake with cfg (defaulting to TLS 1.3 min).
+func DialContextWithSafeDialer(ctx context.Context, dialer *gardennet.SafeDialer, network, addr string, cfg *Config) (*Conn, error) {
 	if ctx == nil {
 		return nil, errors.New("garden/crypto/tls: nil context")
 	}
-	d := &stdtls.Dialer{Config: cfg.stdConfig()}
-	conn, err := d.DialContext(ctx, network, addr)
+	if dialer == nil {
+		dialer = gardennet.NewDialer()
+	}
+	rawConn, err := dialer.DialContext(ctx, network, addr)
 	if err != nil {
 		return nil, err
 	}
-	return conn.(*Conn), nil
+	tlsCfg := cfg.stdConfig()
+	if tlsCfg.ServerName == "" {
+		if host, _, err := net.SplitHostPort(addr); err == nil {
+			tlsCfg.ServerName = host
+		}
+	}
+	tlsConn := stdtls.Client(rawConn, tlsCfg)
+	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		_ = rawConn.Close()
+		return nil, err
+	}
+	return tlsConn, nil
+}
+
+// DialWithDialer dials network address using dialer and then initiates a TLS
+// handshake using cfg (defaulting to TLS 1.3 min).
+func DialWithDialer(dialer *net.Dialer, network, addr string, cfg *Config) (*Conn, error) {
+	return stdtls.DialWithDialer(dialer, network, addr, cfg.stdConfig())
+}
+
+// Server returns a new TLS server side connection using conn as the underlying
+// transport and hardened cfg.
+func Server(conn net.Conn, cfg *Config) *Conn {
+	return stdtls.Server(conn, cfg.stdConfig())
+}
+
+// Client returns a new TLS client side connection using conn as the underlying
+// transport and hardened cfg.
+func Client(conn net.Conn, cfg *Config) *Conn {
+	return stdtls.Client(conn, cfg.stdConfig())
 }
 
 // Listen creates a TLS listener using cfg.

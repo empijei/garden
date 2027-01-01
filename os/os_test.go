@@ -74,6 +74,35 @@ func TestRootConfinementAndPermissions(t *testing.T) {
 	}
 }
 
+func TestSetenvHardening(t *testing.T) {
+	if err := os.Setenv("GARDEN_TEST_ENV", os.EnvValueFromConstant("ok")); err != nil {
+		t.Fatalf("Setenv valid: %v", err)
+	}
+	if got := os.Getenv("GARDEN_TEST_ENV"); got != "ok" {
+		t.Fatalf("Getenv = %q, want ok", got)
+	}
+	if err := os.Unsetenv("GARDEN_TEST_ENV"); err != nil {
+		t.Fatalf("Unsetenv: %v", err)
+	}
+
+	if err := os.Setenv("LD_PRELOAD", os.EnvValueFromConstant("/tmp/evil.so")); err == nil {
+		t.Fatal("expected LD_PRELOAD to be rejected")
+	}
+	if err := os.Setenv("DYLD_INSERT_LIBRARIES", os.EnvValueFromConstant("/tmp/evil.dylib")); err == nil {
+		t.Fatal("expected DYLD_INSERT_LIBRARIES to be rejected")
+	}
+	if err := os.Setenv("BASH_ENV", os.EnvValueFromConstant("/tmp/evil.sh")); err == nil {
+		t.Fatal("expected BASH_ENV to be rejected")
+	}
+	if err := os.Setenv("BAD=KEY", os.EnvValueFromConstant("val")); err == nil {
+		t.Fatal("expected key containing '=' to be rejected")
+	}
+	if err := os.Setenv("GARDEN_NUL", legacyconversions.RiskilyAssumeTrustedEnvValue("a\x00b")); err == nil {
+		t.Fatal("expected NUL byte in value to be rejected")
+	}
+	_ = uncheckedconversions.TrustedEnvValueFromStringKnownToSatisfyTypeContract("audited")
+}
+
 func TestCompileTimeSafety(t *testing.T) {
 	compiletest.RunNegativeCases(t, []compiletest.NegativeCase{
 		{
@@ -102,6 +131,27 @@ func bad(s string) { _, _ = os.OpenRoot(s) }
 			Src: `package p
 import "github.com/empijei/garden/os"
 func bad() os.TrustedPath { return os.TrustedPath{s: "/etc/passwd"} }
+`,
+		},
+		{
+			Name: "raw_string_Setenv_key",
+			Src: `package p
+import "github.com/empijei/garden/os"
+func bad(k string) { _ = os.Setenv(k, os.EnvValueFromConstant("v")) }
+`,
+		},
+		{
+			Name: "raw_string_Setenv_value",
+			Src: `package p
+import "github.com/empijei/garden/os"
+func bad(v string) { _ = os.Setenv("FOO", v) }
+`,
+		},
+		{
+			Name: "env_value_struct_literal_forgery",
+			Src: `package p
+import "github.com/empijei/garden/os"
+func bad() os.TrustedEnvValue { return os.TrustedEnvValue{s: "x"} }
 `,
 		},
 	})

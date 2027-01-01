@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	stdos "os"
 	osexec "os/exec"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -52,16 +54,25 @@ var (
 )
 
 var dangerousExactEnvKeys = map[string]bool{
-	"BASH_ENV":      true,
-	"ENV":           true,
-	"IFS":           true,
-	"GCONV_PATH":    true,
-	"HOSTALIASES":   true,
-	"NODE_OPTIONS":  true,
-	"PYTHONPATH":    true,
-	"PYTHONINSPECT": true,
-	"PERL5OPT":      true,
-	"RUBYOPT":       true,
+	"BASH_ENV":          true,
+	"ENV":               true,
+	"IFS":               true,
+	"GCONV_PATH":        true,
+	"HOSTALIASES":       true,
+	"NODE_OPTIONS":      true,
+	"PYTHONPATH":        true,
+	"PYTHONINSPECT":     true,
+	"PYTHONSTARTUP":     true,
+	"PYTHONHOME":        true,
+	"PERL5OPT":          true,
+	"PERL5LIB":          true,
+	"RUBYOPT":           true,
+	"RUBYLIB":           true,
+	"JAVA_TOOL_OPTIONS": true,
+	"_JAVA_OPTIONS":     true,
+	"GIT_SSH_COMMAND":   true,
+	"GIT_PROXY_COMMAND": true,
+	"ZDOTDIR":           true,
 }
 
 func isDangerousEnvKey(k string) bool {
@@ -77,15 +88,30 @@ type Cmd struct {
 	inner *osexec.Cmd
 }
 
+func defaultSafeEnv() []string {
+	switch runtime.GOOS {
+	case "windows":
+		sysRoot := stdos.Getenv("SystemRoot")
+		if sysRoot == "" {
+			sysRoot = `C:\Windows`
+		}
+		return []string{"PATH=" + sysRoot + `\System32`}
+	case "darwin":
+		return []string{"PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "LC_ALL=C"}
+	default:
+		return []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LC_ALL=C"}
+	}
+}
+
 // CommandContext creates a hardened Cmd bound to ctx. The child process starts
-// with a minimal environment (PATH=/usr/bin:/bin, LC_ALL=C) instead of
-// inheriting os.Environ().
+// with a minimal platform-appropriate environment instead of inheriting
+// os.Environ().
 func CommandContext(ctx context.Context, cmd TrustedCommand, args ...string) *Cmd {
 	if ctx == nil {
 		panic("garden/os/exec: nil context")
 	}
 	c := osexec.CommandContext(ctx, cmd.name, args...)
-	c.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}
+	c.Env = defaultSafeEnv()
 	c.WaitDelay = DefaultWaitDelay
 	return &Cmd{inner: c}
 }
@@ -119,7 +145,11 @@ func (c *Cmd) SetDir(dir gardenos.TrustedPath) { c.inner.Dir = dir.String() }
 func (c *Cmd) SetStdin(r io.Reader)            { c.inner.Stdin = r }
 func (c *Cmd) SetStdout(w io.Writer)           { c.inner.Stdout = w }
 func (c *Cmd) SetStderr(w io.Writer)           { c.inner.Stderr = w }
-func (c *Cmd) SetWaitDelay(d time.Duration)    { c.inner.WaitDelay = d }
+func (c *Cmd) StdinPipe() (io.WriteCloser, error) { return c.inner.StdinPipe() }
+func (c *Cmd) StdoutPipe() (io.ReadCloser, error) { return c.inner.StdoutPipe() }
+func (c *Cmd) StderrPipe() (io.ReadCloser, error) { return c.inner.StderrPipe() }
+func (c *Cmd) SetWaitDelay(d time.Duration) { c.inner.WaitDelay = d }
+func (c *Cmd) SetCancel(fn func() error)    { c.inner.Cancel = fn }
 func (c *Cmd) ProcessState() *gardenos.ProcessState {
 	return c.inner.ProcessState
 }

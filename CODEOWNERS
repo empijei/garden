@@ -1,0 +1,6 @@
+# Security-critical escape-hatch bridges and static enforcement
+/internal/raw/                   @empijei
+**/legacyconversions/**          @empijei
+**/uncheckedconversions/**       @empijei
+/cmd/gardenlint/                 @empijei
+/cmd/gardenreview/               @empijei

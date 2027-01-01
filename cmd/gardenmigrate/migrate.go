@@ -72,6 +72,10 @@ func Burndown(root string) (*Report, error) {
 			kind string
 			pkg  string
 		}{}
+		dotImports := []struct {
+			kind string
+			pkg  string
+		}{}
 		for _, imp := range file.Imports {
 			path, err := strconv.Unquote(imp.Path.Value)
 			if err != nil {
@@ -88,8 +92,15 @@ func Burndown(root string) (*Report, error) {
 			} else {
 				continue
 			}
+			if imp.Name != nil && imp.Name.Name == "." {
+				dotImports = append(dotImports, struct {
+					kind string
+					pkg  string
+				}{kind: kind, pkg: path})
+				continue
+			}
 			name := filepath.Base(path)
-			if imp.Name != nil && imp.Name.Name != "_" && imp.Name.Name != "." {
+			if imp.Name != nil && imp.Name.Name != "_" {
 				name = imp.Name.Name
 			}
 			aliases[name] = struct {
@@ -97,40 +108,52 @@ func Burndown(root string) (*Report, error) {
 				pkg  string
 			}{kind: kind, pkg: path}
 		}
-		if len(aliases) == 0 {
+		if len(aliases) == 0 && len(dotImports) == 0 {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, p)
-		ast.Inspect(file, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			id, ok := sel.X.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			info, ok := aliases[id.Name]
-			if !ok {
-				return true
-			}
-			pos := fset.Position(call.Pos())
+		record := func(pos token.Position, kind, pkg, fn string) {
 			rep.Entries = append(rep.Entries, Entry{
 				File:     filepath.ToSlash(rel),
 				Line:     pos.Line,
-				Kind:     info.kind,
-				Package:  info.pkg,
-				Function: sel.Sel.Name,
+				Kind:     kind,
+				Package:  pkg,
+				Function: fn,
 			})
-			rep.ByPackage[info.pkg]++
-			if info.kind == "legacy" {
+			rep.ByPackage[pkg]++
+			if kind == "legacy" {
 				rep.LegacyCount++
 			} else {
 				rep.UncheckedCount++
+			}
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch node := n.(type) {
+			case *ast.SelectorExpr:
+				// Matches both direct calls (legacy.RiskilyAssume(...)) and
+				// function-value references (fn := legacy.RiskilyAssume).
+				id, ok := node.X.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				info, ok := aliases[id.Name]
+				if !ok {
+					return true
+				}
+				record(fset.Position(node.Pos()), info.kind, info.pkg, node.Sel.Name)
+			case *ast.Ident:
+				if len(dotImports) == 0 {
+					return true
+				}
+				if strings.HasPrefix(node.Name, "RiskilyAssume") || strings.Contains(node.Name, "FromStringKnownToSatisfyTypeContract") {
+					for _, di := range dotImports {
+						if (di.kind == "legacy" && strings.HasPrefix(node.Name, "RiskilyAssume")) ||
+							(di.kind == "unchecked" && strings.Contains(node.Name, "FromStringKnownToSatisfyTypeContract")) {
+							record(fset.Position(node.Pos()), di.kind, di.pkg, node.Name)
+							break
+						}
+					}
+				}
 			}
 			return true
 		})
@@ -181,14 +204,28 @@ type sinkSpec struct {
 }
 
 var migratableImports = map[string]string{
-	"database/sql":  gardenPrefix + "database/sql",
-	"os/exec":       gardenPrefix + "os/exec",
-	"regexp":        gardenPrefix + "regexp",
-	"os":            gardenPrefix + "os",
-	"net/url":       gardenPrefix + "net/url",
-	"html/template": gardenPrefix + "html/template",
-	"text/template": gardenPrefix + "text/template",
-	"fmt":           gardenPrefix + "fmt",
+	"database/sql":   gardenPrefix + "database/sql",
+	"os/exec":        gardenPrefix + "os/exec",
+	"regexp":         gardenPrefix + "regexp",
+	"os":             gardenPrefix + "os",
+	"net/url":        gardenPrefix + "net/url",
+	"html":           gardenPrefix + "html",
+	"html/template":  gardenPrefix + "html/template",
+	"text/template":  gardenPrefix + "text/template",
+	"fmt":            gardenPrefix + "fmt",
+	"flag":           gardenPrefix + "flag",
+	"log/slog":       gardenPrefix + "log/slog",
+	"encoding/csv":   gardenPrefix + "encoding/csv",
+	"encoding/json":  gardenPrefix + "encoding/json",
+	"encoding/xml":   gardenPrefix + "encoding/xml",
+	"compress/gzip":  gardenPrefix + "compress/gzip",
+	"compress/zlib":  gardenPrefix + "compress/zlib",
+	"compress/flate": gardenPrefix + "compress/flate",
+	"mime/multipart": gardenPrefix + "mime/multipart",
+	"net/mail":       gardenPrefix + "net/mail",
+	"net/http/pprof": gardenPrefix + "net/http/pprof",
+	"path/filepath":  gardenPrefix + "path/filepath",
+	"crypto/rand":    gardenPrefix + "crypto/rand",
 }
 
 // Rewrite migrates Go packages under dir from stdlib imports to garden
@@ -245,6 +282,33 @@ func isStringConstantExpr(info *types.Info, expr ast.Expr) bool {
 	return tv.Value.Kind() == constant.String
 }
 
+func fileCallsURLParse(file *ast.File, urlAlias string) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != urlAlias {
+			return true
+		}
+		if sel.Sel.Name == "Parse" || sel.Sel.Name == "ParseRequestURI" {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}
+
 func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, error) {
 	// Map local import identifier -> original stdlib path.
 	localToStd := map[string]string{}
@@ -266,6 +330,11 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 			existingAliasByPath[p] = name
 		}
 		if gardenPath, ok := migratableImports[p]; ok {
+			// Skip swapping net/url when the file uses raw Parse / ParseRequestURI,
+			// whose *url.URL return type differs from garden's TrustedURL.
+			if p == "net/url" && fileCallsURLParse(file, name) {
+				continue
+			}
 			localToStd[name] = p
 			imp.Path.Value = strconv.Quote(gardenPath)
 			changed = true
@@ -363,46 +432,97 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 						})
 					}
 				case "os":
-					if (sel.Sel.Name == "Open" || sel.Sel.Name == "ReadFile" || sel.Sel.Name == "WriteFile" || sel.Sel.Name == "Mkdir" || sel.Sel.Name == "MkdirAll" || sel.Sel.Name == "Stat" || sel.Sel.Name == "OpenRoot") && len(call.Args) >= 1 {
-						call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
-							safePkg:    id.Name,
-							safeFunc:   "PathFromConstant",
-							legacyPkg:  gardenPrefix + "os/legacyconversions",
-							legacyName: "oslegacy",
-							legacyFunc: "RiskilyAssumeTrustedPath",
-						})
+					pathSpec := sinkSpec{
+						safePkg:    id.Name,
+						safeFunc:   "PathFromConstant",
+						legacyPkg:  gardenPrefix + "os/legacyconversions",
+						legacyName: "oslegacy",
+						legacyFunc: "RiskilyAssumeTrustedPath",
+					}
+					switch sel.Sel.Name {
+					case "Open", "ReadFile", "WriteFile", "Mkdir", "MkdirAll", "Stat", "Lstat", "OpenRoot", "Create", "OpenFile", "Remove", "RemoveAll", "ReadDir", "DirFS":
+						if len(call.Args) >= 1 {
+							call.Args[0] = wrapExpr(call.Args[0], pathSpec)
+						}
+					case "Rename":
+						if len(call.Args) >= 2 {
+							call.Args[0] = wrapExpr(call.Args[0], pathSpec)
+							call.Args[1] = wrapExpr(call.Args[1], pathSpec)
+						}
+					case "Setenv":
+						if len(call.Args) >= 2 {
+							call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
+								safePkg:    id.Name,
+								safeFunc:   "EnvValueFromConstant",
+								legacyPkg:  gardenPrefix + "os/legacyconversions",
+								legacyName: "oslegacy",
+								legacyFunc: "RiskilyAssumeTrustedEnvValue",
+							})
+						}
 					}
 				}
 				return true
 			}
 		}
 
-		// Method calls on *database/sql.{DB,Tx,Conn}.
+		// Method calls on *database/sql.{DB,Tx,Conn} and *{html,text}/template.Template.
 		if recvTV, ok := info.Types[sel.X]; ok {
-			if named := derefNamed(recvTV.Type); named != nil && named.Obj() != nil && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == "database/sql" {
-				sqlAlias := findAlias(localToStd, "database/sql")
-				if sqlAlias == "" {
-					return true
-				}
-				switch sel.Sel.Name {
-				case "Query", "QueryRow", "Exec", "Prepare":
-					if len(call.Args) >= 1 {
+			if named := derefNamed(recvTV.Type); named != nil && named.Obj() != nil && named.Obj().Pkg() != nil {
+				pkgPath := named.Obj().Pkg().Path()
+				switch pkgPath {
+				case "database/sql":
+					sqlAlias := findAlias(localToStd, "database/sql")
+					if sqlAlias == "" {
+						return true
+					}
+					switch sel.Sel.Name {
+					case "Query", "QueryRow", "Exec", "Prepare":
+						if len(call.Args) >= 1 {
+							call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
+								safePkg:    sqlAlias,
+								safeFunc:   "New",
+								legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
+								legacyName: "sqllegacy",
+								legacyFunc: "RiskilyAssumeTrustedSQL",
+							})
+						}
+					case "QueryContext", "QueryRowContext", "ExecContext", "PrepareContext":
+						if len(call.Args) >= 2 {
+							call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
+								safePkg:    sqlAlias,
+								safeFunc:   "New",
+								legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
+								legacyName: "sqllegacy",
+								legacyFunc: "RiskilyAssumeTrustedSQL",
+							})
+						}
+					}
+				case "html/template":
+					if sel.Sel.Name == "Parse" && len(call.Args) >= 1 {
+						tmplAlias := findAlias(localToStd, "html/template")
+						if tmplAlias == "" {
+							return true
+						}
 						call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
-							safePkg:    sqlAlias,
-							safeFunc:   "New",
-							legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
-							legacyName: "sqllegacy",
-							legacyFunc: "RiskilyAssumeTrustedSQL",
+							safePkg:    tmplAlias,
+							safeFunc:   "TemplateFromConstant",
+							legacyPkg:  gardenPrefix + "html/template/legacyconversions",
+							legacyName: "htmpllegacy",
+							legacyFunc: "RiskilyAssumeTrustedTemplate",
 						})
 					}
-				case "QueryContext", "QueryRowContext", "ExecContext", "PrepareContext":
-					if len(call.Args) >= 2 {
-						call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
-							safePkg:    sqlAlias,
-							safeFunc:   "New",
-							legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
-							legacyName: "sqllegacy",
-							legacyFunc: "RiskilyAssumeTrustedSQL",
+				case "text/template":
+					if sel.Sel.Name == "Parse" && len(call.Args) >= 1 {
+						tmplAlias := findAlias(localToStd, "text/template")
+						if tmplAlias == "" {
+							return true
+						}
+						call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
+							safePkg:    tmplAlias,
+							safeFunc:   "TemplateFromConstant",
+							legacyPkg:  gardenPrefix + "text/template/legacyconversions",
+							legacyName: "ttmpllegacy",
+							legacyFunc: "RiskilyAssumeTrustedTemplate",
 						})
 					}
 				}

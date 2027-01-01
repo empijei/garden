@@ -6,10 +6,14 @@ package template
 import (
 	"bytes"
 	"embed"
+	"errors"
 	stdtext "text/template"
 
 	"github.com/empijei/garden/internal/raw"
 )
+
+// ErrNilTemplate is returned when attempting to render a nil Template.
+var ErrNilTemplate = errors.New("garden/text/template: nil template")
 
 type stringConstant string
 
@@ -68,10 +72,55 @@ func ParseFS(fsys embed.FS, patterns ...stringConstant) (*Template, error) {
 	return &Template{inner: parsed}, nil
 }
 
+// Must wraps a (*Template, error) call and panics if err != nil.
+func Must(t *Template, err error) *Template {
+	if err != nil {
+		panic(err)
+	}
+	return t
+}
+
+func (t *Template) Clone() (*Template, error) {
+	if t == nil || t.inner == nil {
+		return nil, ErrNilTemplate
+	}
+	c, err := t.inner.Clone()
+	if err != nil {
+		return nil, err
+	}
+	return &Template{inner: c}, nil
+}
+
+func (t *Template) Lookup(name string) *Template {
+	if t == nil || t.inner == nil {
+		return nil
+	}
+	sub := t.inner.Lookup(name)
+	if sub == nil {
+		return nil
+	}
+	return &Template{inner: sub}
+}
+
 // Render executes the template into a plain string (never TrustedHTML).
 func (t *Template) Render(data any) (string, error) {
+	if t == nil || t.inner == nil {
+		return "", ErrNilTemplate
+	}
 	var buf bytes.Buffer
 	if err := t.inner.Execute(&buf, data); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
+
+// RenderTemplate executes the named associated template into a plain string.
+func (t *Template) RenderTemplate(name string, data any) (string, error) {
+	if t == nil || t.inner == nil {
+		return "", ErrNilTemplate
+	}
+	var buf bytes.Buffer
+	if err := t.inner.ExecuteTemplate(&buf, name, data); err != nil {
 		return "", err
 	}
 	return buf.String(), nil

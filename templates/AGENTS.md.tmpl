@@ -1,0 +1,25 @@
+# Garden Security Policy for Coding Agents & Contributors
+
+This repository uses [`github.com/empijei/garden`](https://github.com/empijei/garden) to enforce compile-time security boundaries.
+
+## Hard Rules (Post-Adoption)
+
+1. **NEVER introduce `*/legacyconversions` in new or modified code.**
+   - `legacyconversions` exists solely for mechanical initial onboarding via `gardenmigrate`.
+   - Do **not** import or call `legacyconversions.RiskilyAssume*` to silence a compile error during feature work, bug fixes, or refactoring.
+   - Instead, refactor to safe-by-construction `garden` idioms:
+     - SQL: parameterized `sql.New("...")` + `sql.Concat` / `sql.Join`
+     - Commands: `exec.NewCommand("...")` or an explicit `switch` allowlist
+     - Paths: `os.OpenRoot(os.PathFromConstant("..."))` + `filepath.SafeRelJoin`
+     - URLs/Redirects: `url.FromConstant`, `url.SanitizeRelativePath`, `http.RedirectSameOrigin`, `http.RedirectAllowlistedHost`, `url.ResourceWithPathSegments`
+     - HTML/Templates: `template.HTMLFromConstant`, `template.HTMLEscape`, `template.TemplateFromConstant`, `template.ParseFS`
+     - HTTP responses: `http.WriteHTML`, `http.WriteTemplate`, `http.WriteJSON`, `http.WriteText`, `http.WriteBytes`, `http.Stream`, `http.WriteDownload`, `http.ServeSafeFile`
+2. **NEVER introduce `*/uncheckedconversions` autonomously.**
+   - If a compile-time constant or safe parser genuinely cannot express a trusted runtime boundary, **stop and ask a human security reviewer** before adding `uncheckedconversions`, and document the invariant with a `// garden:audit <reason>` comment.
+3. **NEVER manually add entries to `.garden-baseline.json`.**
+   - `.garden-baseline.json` may only shrink as `legacyconversions` sites are burned down.
+4. **Always run verification before finishing:**
+   ```bash
+   go test -race ./...
+   gardenlint -baseline=.garden-baseline.json ./...
+   ```

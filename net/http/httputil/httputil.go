@@ -3,13 +3,18 @@
 package httputil
 
 import (
+	stdhttp "net/http"
 	stdhttputil "net/http/httputil"
+	"time"
 
 	gardenhttp "github.com/empijei/garden/net/http"
 )
 
 // ProxyRequest aliases net/http/httputil.ProxyRequest.
-type ProxyRequest = stdhttputil.ProxyRequest
+type (
+	ProxyRequest = stdhttputil.ProxyRequest
+	BufferPool   = stdhttputil.BufferPool
+)
 
 // ReverseProxy wraps *net/http/httputil.ReverseProxy without exposing Director.
 type ReverseProxy struct {
@@ -36,6 +41,22 @@ func NewReverseProxyWithClient(client *gardenhttp.Client, rewrite func(*ProxyReq
 			Transport: client.Transport(),
 		},
 	}
+}
+
+func (p *ReverseProxy) SetErrorHandler(fn func(gardenhttp.ResponseWriter, *gardenhttp.Request, error)) {
+	p.inner.ErrorHandler = fn
+}
+
+func (p *ReverseProxy) SetModifyResponse(fn func(*stdhttp.Response) error) {
+	p.inner.ModifyResponse = fn
+}
+
+func (p *ReverseProxy) SetFlushInterval(d time.Duration) {
+	p.inner.FlushInterval = d
+}
+
+func (p *ReverseProxy) SetBufferPool(pool BufferPool) {
+	p.inner.BufferPool = pool
 }
 
 func (p *ReverseProxy) ServeHTTP(w gardenhttp.ResponseWriter, r *gardenhttp.Request) {

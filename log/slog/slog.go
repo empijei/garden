@@ -6,6 +6,7 @@ package slog
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	stdslog "log/slog"
 	"strconv"
@@ -21,6 +22,9 @@ type (
 	Record         = stdslog.Record
 	Handler        = stdslog.Handler
 	HandlerOptions = stdslog.HandlerOptions
+	TextHandler    = stdslog.TextHandler
+	JSONHandler    = stdslog.JSONHandler
+	Source         = stdslog.Source
 	Logger         = stdslog.Logger
 	LogValuer      = stdslog.LogValuer
 )
@@ -44,29 +48,69 @@ const (
 )
 
 var (
-	New         = stdslog.New
-	String      = stdslog.String
-	Int         = stdslog.Int
-	Int64       = stdslog.Int64
-	Uint64      = stdslog.Uint64
-	Float64     = stdslog.Float64
-	Bool        = stdslog.Bool
-	Duration    = stdslog.Duration
-	Time        = stdslog.Time
-	Any         = stdslog.Any
-	Group       = stdslog.Group
-	StringValue = stdslog.StringValue
-	GroupValue  = stdslog.GroupValue
+	New           = stdslog.New
+	Default       = stdslog.Default
+	SetDefault    = stdslog.SetDefault
+	Debug         = stdslog.Debug
+	DebugContext  = stdslog.DebugContext
+	Info          = stdslog.Info
+	InfoContext   = stdslog.InfoContext
+	Warn          = stdslog.Warn
+	WarnContext   = stdslog.WarnContext
+	Error         = stdslog.Error
+	ErrorContext  = stdslog.ErrorContext
+	Log           = stdslog.Log
+	LogAttrs      = stdslog.LogAttrs
+	With          = stdslog.With
+	NewLogLogger  = stdslog.NewLogLogger
+	String        = stdslog.String
+	Int           = stdslog.Int
+	Int64         = stdslog.Int64
+	Uint64        = stdslog.Uint64
+	Float64       = stdslog.Float64
+	Bool          = stdslog.Bool
+	Duration      = stdslog.Duration
+	Time          = stdslog.Time
+	Any           = stdslog.Any
+	Group         = stdslog.Group
+	AnyValue      = stdslog.AnyValue
+	BoolValue     = stdslog.BoolValue
+	DurationValue = stdslog.DurationValue
+	Float64Value  = stdslog.Float64Value
+	IntValue      = stdslog.IntValue
+	Int64Value    = stdslog.Int64Value
+	StringValue   = stdslog.StringValue
+	TimeValue     = stdslog.TimeValue
+	Uint64Value   = stdslog.Uint64Value
+	GroupValue    = stdslog.GroupValue
 )
 
-// SanitizeString escapes CR, LF, ESC (ANSI escape sequences), and other ASCII
-// control characters so untrusted values cannot forge log lines or manipulate terminals.
+func isControlOrBidiRune(r rune) bool {
+	if r < 0x20 || r == 0x7f {
+		return true
+	}
+	// C1 control characters (includes U+0085 NEL and U+009B CSI).
+	if r >= 0x80 && r <= 0x9f {
+		return true
+	}
+	// Unicode line/paragraph separators.
+	if r == 0x2028 || r == 0x2029 {
+		return true
+	}
+	// Unicode bidirectional override / isolate characters.
+	if (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) {
+		return true
+	}
+	return false
+}
+
+// SanitizeString escapes CR, LF, ESC (ANSI escape sequences), ASCII/C1 control
+// characters, Unicode line/paragraph separators, and bidi overrides so untrusted
+// values cannot forge log lines or manipulate terminals.
 func SanitizeString(s string) string {
-	var b strings.Builder
 	needsEscape := false
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c < 0x20 || c == 0x7f {
+	for _, r := range s {
+		if isControlOrBidiRune(r) {
 			needsEscape = true
 			break
 		}
@@ -74,10 +118,10 @@ func SanitizeString(s string) string {
 	if !needsEscape {
 		return s
 	}
+	var b strings.Builder
 	b.Grow(len(s) + 8)
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch c {
+	for _, r := range s {
+		switch r {
 		case '\n':
 			b.WriteString(`\n`)
 		case '\r':
@@ -87,15 +131,24 @@ func SanitizeString(s string) string {
 		case 0x1b:
 			b.WriteString(`\x1b`)
 		default:
-			if c < 0x20 || c == 0x7f {
-				b.WriteString(`\x`)
-				hex := strconv.FormatUint(uint64(c), 16)
-				if len(hex) == 1 {
-					b.WriteByte('0')
+			if isControlOrBidiRune(r) {
+				if r <= 0xff {
+					b.WriteString(`\x`)
+					hex := strconv.FormatUint(uint64(r), 16)
+					if len(hex) == 1 {
+						b.WriteByte('0')
+					}
+					b.WriteString(hex)
+				} else {
+					b.WriteString(`\u`)
+					hex := strconv.FormatUint(uint64(r), 16)
+					for len(hex) < 4 {
+						hex = "0" + hex
+					}
+					b.WriteString(hex)
 				}
-				b.WriteString(hex)
 			} else {
-				b.WriteByte(c)
+				b.WriteRune(r)
 			}
 		}
 	}
@@ -166,6 +219,14 @@ func sanitizeValue(v Value) Value {
 			clean[i] = sanitizeAttr(a)
 		}
 		return GroupValue(clean...)
+	case KindAny:
+		switch val := v.Any().(type) {
+		case error:
+			return StringValue(SanitizeString(val.Error()))
+		case fmt.Stringer:
+			return StringValue(SanitizeString(val.String()))
+		}
+		return v
 	default:
 		return v
 	}
@@ -191,3 +252,4 @@ func (Secret[T]) LogValue() Value              { return StringValue(redactedText
 func (Secret[T]) String() string               { return redactedText }
 func (Secret[T]) GoString() string             { return redactedText }
 func (Secret[T]) MarshalJSON() ([]byte, error) { return json.Marshal(redactedText) }
+func (Secret[T]) MarshalText() ([]byte, error) { return []byte(redactedText), nil }
