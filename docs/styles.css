@@ -465,6 +465,21 @@ a:hover {
   margin-bottom: 32px;
 }
 
+.page-figure {
+  margin: 0 0 1.25rem;
+  max-width: 680px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+
+.page-figure img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 h1, h2, h3, h4 {
   color: var(--ink);
   line-height: 1.25;
