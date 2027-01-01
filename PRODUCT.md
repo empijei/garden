@@ -37,7 +37,7 @@ Readers arrive from GitHub, GoDoc (`pkg.go.dev/github.com/empijei/garden`), secu
 - **Name:** `garden` (lowercase in code and brand wordmark; derived from `g-harden`).
 - **Voice:** Direct, technical, grounded, human — written by Go engineers for Go engineers, not SaaS marketing copy.
 - **Documentation craft bar:** Standard Go developer documentation sitting alongside `go.dev` and `pkg.go.dev` — familiar, calm, high-craft reference layout without marketing gimmicks.
-- **Confirmed assets:** Keep `docs/assets/favicon.svg` (picket-fence shield with sprouting leaf), `docs/assets/gopher-peek.svg` (Go gopher peeking over a picket fence), and `docs/assets/garden-fence.jpg` on the Overview page above the primary action. Drop the remaining raster illustrations (`garden-hero.jpg`, `garden-tending.jpg`, `garden-cookbook.jpg`, `garden-greenhouse.jpg`) from the documentation pages.
+- **Confirmed assets:** Keep `docs/assets/favicon.svg` (picket-fence shield with sprouting leaf) and `docs/assets/gopher-peek.svg` (Go gopher peeking over a picket fence). Drop the large raster illustrations (`garden-hero.jpg`, `garden-fence.jpg`, `garden-tending.jpg`, `garden-cookbook.jpg`, `garden-greenhouse.jpg`) from the documentation pages.
 
 ## Evidence on Hand
 

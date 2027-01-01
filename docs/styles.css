@@ -465,19 +465,22 @@ a:hover {
   margin-bottom: 32px;
 }
 
-.page-figure {
-  margin: 0 0 1.25rem;
-  max-width: 680px;
-  border: 1px solid var(--border);
+.page-quote {
+  margin: 0 0 1.35rem;
+  padding: 14px 18px;
+  max-width: 66ch;
+  border: 1px solid var(--accent-border);
   border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bg-subtle);
+  background: var(--accent-soft);
 }
 
-.page-figure img {
-  width: 100%;
-  height: auto;
-  display: block;
+.page-quote p {
+  margin: 0;
+  font-size: 1.04rem;
+  line-height: 1.55;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: none;
 }
 
 h1, h2, h3, h4 {
