@@ -1292,13 +1292,72 @@ tbody tr:hover {
 }
 
 /* ==========================================================================
-   Footer
+   Footer & Playful Gopher Accents
    ========================================================================== */
 .site-footer {
+  position: relative;
   border-top: 1px solid var(--border);
   background: var(--bg-alt);
   padding: 40px 0 32px;
-  margin-top: 32px;
+  margin-top: 68px;
+}
+
+.site-footer > .container {
+  position: relative;
+}
+
+.footer-gopher {
+  position: absolute;
+  top: -92px;
+  right: 28px;
+  width: 108px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 2px 4px rgba(29, 44, 34, 0.08));
+}
+
+/* Framed watercolor story illustrations on landing page */
+.story-figure {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 7px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.story-figure img {
+  width: 100%;
+  border-radius: calc(var(--radius-lg) - 6px);
+}
+
+.story-figure figcaption {
+  padding: 10px 10px 4px;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.section-split {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 28px;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.section-split.is-reverse {
+  grid-template-columns: 0.95fr 1.05fr;
+}
+
+.section-split .section-heading {
+  margin-bottom: 0;
+}
+
+.section-split .btn-row {
+  margin-top: 18px;
 }
 
 .footer-grid {
@@ -1374,6 +1433,14 @@ tbody tr:hover {
 }
 
 @media (max-width: 880px) {
+  .section-split,
+  .section-split.is-reverse {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .section-split.is-reverse .story-figure {
+    order: 2;
+  }
   .site-nav,
   .header-actions {
     display: none;
@@ -1414,6 +1481,14 @@ tbody tr:hover {
 }
 
 @media (max-width: 560px) {
+  .site-footer {
+    margin-top: 56px;
+  }
+  .footer-gopher {
+    top: -78px;
+    right: 16px;
+    width: 88px;
+  }
   .container {
     padding: 0 16px;
   }

@@ -209,9 +209,18 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
 
     <section class="section" id="invariants">
       <div class="container">
-        <div class="section-heading">
-          <h2>Four load-bearing invariants</h2>
-          <p>Every package in <code>garden</code> enforces the same small set of architectural rules inspired by <code>safesql</code> and Google's safe-by-construction Go libraries.</p>
+        <div class="section-split">
+          <div class="section-heading">
+            <h2>Four load-bearing invariants</h2>
+            <p>Every package in <code>garden</code> enforces the same small set of architectural rules inspired by <code>safesql</code> and Google's safe-by-construction Go libraries.</p>
+            <div class="btn-row">
+              <a class="btn btn-secondary" href="philosophy.html">Read Philosophy &rarr;</a>
+            </div>
+          </div>
+          <figure class="story-figure">
+            <img src="assets/garden-fence.jpg" alt="A cheerful Go gopher holding a glowing golden seed packet safely inside a padlocked white picket garden fence, while grumpy spiky purple weeds are kept outside" width="1408" height="768" />
+            <figcaption>Trusted constants stay inside the fence; unsafe strings and primitives stay out.</figcaption>
+          </figure>
         </div>
 
         <div class="grid-4">
@@ -282,9 +291,18 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
 
     <section class="section" id="ratchet-path">
       <div class="container">
-        <div class="section-heading">
-          <h2>Adopt incrementally without a flag-day rewrite</h2>
-          <p><code>gardenmigrate</code>, <code>gardenlint</code>, and <code>gardenreview</code> turn migration into a one-way ratchet: compile on day 1, block regressions immediately, and shrink legacy debt one package at a time.</p>
+        <div class="section-split is-reverse">
+          <figure class="story-figure">
+            <img src="assets/garden-tending.jpg" alt="Two Go gophers tending a garden: one with spectacles inspecting tidy sprouted pots with a magnifying glass, and another pruning tangled weeds with shears to reveal blooming flowers" width="1408" height="768" />
+            <figcaption>Audit with <code>gardenlint</code>, prune legacy debt incrementally, and never let weeds grow back.</figcaption>
+          </figure>
+          <div class="section-heading">
+            <h2>Adopt incrementally without a flag-day rewrite</h2>
+            <p><code>gardenmigrate</code>, <code>gardenlint</code>, and <code>gardenreview</code> turn migration into a one-way ratchet: compile on day 1, block regressions immediately, and shrink legacy debt one package at a time.</p>
+            <div class="btn-row">
+              <a class="btn btn-primary" href="adoption.html">Adoption Playbook &rarr;</a>
+            </div>
+          </div>
         </div>
 
         <div class="ratchet-flow">
@@ -363,6 +381,7 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
 
   <footer class="site-footer">
     <div class="container">
+      <img class="footer-gopher" src="assets/gopher-peek.svg" alt="" width="120" height="72" aria-hidden="true" />
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand" href="index.html">
