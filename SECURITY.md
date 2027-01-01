@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-`garden` targets **Go 1.25+** for the zero-dependency core library (`github.com/empijei/garden`) and `tools/reporting/` module, and **Go 1.26+** for the standalone `tools/` tooling module (`gardenlint`, `gardenmigrate`, `gardenreview`).
+`garden` targets **Go 1.25+** for the zero-dependency core library (`github.com/empijei/garden`), and **Go 1.26+** for the nested `tools/` module (`gardenlint`, `gardenmigrate`, `gardenreview`, `reporting`).
 
 ## Reporting a Vulnerability
 

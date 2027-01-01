@@ -10,7 +10,7 @@ Use this skill to deploy `garden/net/http`'s `SecurityHeaders` middleware withou
 ## Procedure
 
 1. **Deploy the collector endpoint**
-   - Mount `reporting.NewHandler(reporting.Config{Sink: ..., AllowedOrigins: ...})` from the standalone `github.com/empijei/garden/tools/reporting` module on an endpoint reachable by browsers (e.g., `https://reports.example.com/v1/security`).
+   - Mount `reporting.NewHandler(reporting.Config{Sink: ..., AllowedOrigins: ...})` from `github.com/empijei/garden/tools/reporting` (in the `tools` module) on an endpoint reachable by browsers (e.g., `https://reports.example.com/v1/security`).
    - Use `reporting.NewSlogSink(logger)` for structured logs and/or `reporting.NewMemorySink` in staging for `Summary()` aggregation.
 2. **Enable Report-Only mode first**
    - Configure `garden/net/http.NewSecurityHeaders()`:

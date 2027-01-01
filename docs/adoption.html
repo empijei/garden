@@ -92,7 +92,7 @@
         <section id="onboarding">
           <h2>Ratchet Onboarding Steps</h2>
           <p>
-            The tooling module (<code>github.com/empijei/garden/cmd</code>) requires <strong>Go 1.26+</strong> (for <code>golang.org/x/tools v0.54.0</code>, supporting Go 1.26 and Go 1.27+ toolchains), while your application using the core <code>garden</code> library and <code>reporting</code> module only needs <strong>Go 1.25+</strong> with zero external dependencies.
+            The <code>tools</code> module (<code>github.com/empijei/garden/tools</code>) requires <strong>Go 1.26+</strong> (for <code>golang.org/x/tools v0.54.0</code>, supporting Go 1.26 and Go 1.27+ toolchains), while your application using the core <code>garden</code> library only needs <strong>Go 1.25+</strong> with zero external dependencies.
           </p>
 
           <figure class="doc-figure">
@@ -103,7 +103,7 @@
           <ol class="step-list">
             <li class="step-item">
               <h3>Install the tooling</h3>
-              <p>Confirm your repo targets Go 1.25+, tests pass (<code>go test ./...</code>), and install the three CLIs from the separate <code>cmd</code> module:</p>
+              <p>Confirm your repo targets Go 1.25+, tests pass (<code>go test ./...</code>), and install the three CLIs from the <code>tools</code> module:</p>
               <div class="code-card">
                 <div class="code-header"><span class="code-header-label">shell</span></div>
 <pre><code>go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
@@ -314,12 +314,12 @@ This repository uses [`github.com/empijei/garden`](https://github.com/empijei/ga
         <section id="headers-rollout">
           <h2>Rolling Out <code>web.dev/security</code> Headers Safely</h2>
           <p>
-            <code>garden/net/http.SecurityHeaders</code> enables strict defaults for CSP, COOP, COEP, CORP, HSTS, <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, and <code>Permissions-Policy</code>. Roll them out without breaking production pages using the standalone zero-dependency <a href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer"><code>reporting</code></a> module:
+            <code>garden/net/http.SecurityHeaders</code> enables strict defaults for CSP, COOP, COEP, CORP, HSTS, <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, and <code>Permissions-Policy</code>. Roll them out without breaking production pages using the <a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>tools/reporting</code></a> package:
           </p>
           <ol class="step-list">
             <li class="step-item">
               <h3>Deploy the report collector</h3>
-              <p>Run <code>reporting/cmd/reporting-collector</code> or mount <code>reporting.NewHandler(reporting.Config{Sink: ..., AllowedOrigins: ...})</code> at a browser-reachable URL (e.g. <code>https://reports.example.com/v1/security</code>). Use <code>reporting.NewSlogSink(logger)</code> for structured logs or <code>reporting.NewMemorySink(max)</code> in staging for <code>Summary()</code> aggregation.</p>
+              <p>Run <code>tools/reporting/cmd/reporting-collector</code> or mount <code>reporting.NewHandler(reporting.Config{Sink: ..., AllowedOrigins: ...})</code> at a browser-reachable URL (e.g. <code>https://reports.example.com/v1/security</code>). Use <code>reporting.NewSlogSink(logger)</code> for structured logs or <code>reporting.NewMemorySink(max)</code> in staging for <code>Summary()</code> aggregation.</p>
             </li>
             <li class="step-item">
               <h3>Enable Report-Only mode first</h3>
@@ -455,7 +455,7 @@ handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span cla
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
             <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code> (Go 1.26+)</a></li>
             <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code> (Agent guides)</a></li>
           </ul>
         </div>

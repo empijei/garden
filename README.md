@@ -14,7 +14,7 @@
 
 `garden` (`github.com/empijei/garden`, targeting **Go 1.25+**) mirrors the Go standard library directory tree (`github.com/empijei/garden/<stdlib-path>`) while replacing injection-prone and unsafe APIs with compile-time safe-by-construction alternatives inspired by [`safesql`](https://github.com/google/go-safeweb/tree/master/safesql), removing broken primitives and insecure defaults, and shipping a companion static analyzer (`gardenlint`) to keep the fence intact.
 
-> **Status:** All four stdlib tiers, `tools/gardenlint`, `tools/gardenmigrate`, the standalone `tools/reporting/` collector module, and `tools/skills/` are implemented and tested — see [ROADMAP.md](ROADMAP.md) for the full package hardening matrix and verification strategy.
+> **Status:** All four stdlib tiers, `tools/gardenlint`, `tools/gardenmigrate`, the `tools/reporting/` collector, and `tools/skills/` are implemented and tested — see [ROADMAP.md](ROADMAP.md) for the full package hardening matrix and verification strategy.
 
 ---
 
@@ -69,7 +69,7 @@ A hardened library only protects a codebase if callers cannot accidentally impor
   <img src="tools/assets/garden-tending.jpg" alt="Two Go gophers tending a garden: one with spectacles inspecting tidy sprouted pots with a magnifying glass, and another pruning tangled weeds with shears to reveal blooming flowers" width="85%" />
 </p>
 
-- **Zero-dependency library core:** The root `github.com/empijei/garden` module wraps the Go 1.25+ standard library directly with **zero external dependencies** (Go 1.25 provides native `os.Root` and `net/http.CrossOriginProtection`). Tooling (`tools/gardenlint`, `tools/gardenmigrate`) and the optional web security report collector (`tools/reporting/`) live in separate nested `go.mod` files so library consumers inherit nothing extra.
+- **Zero-dependency library core:** The root `github.com/empijei/garden` module wraps the Go 1.25+ standard library directly with **zero external dependencies** (Go 1.25 provides native `os.Root` and `net/http.CrossOriginProtection`). Companion tooling (`tools/gardenlint`, `tools/gardenmigrate`, `tools/gardenreview`) and the optional web security report collector (`tools/reporting/`) live together in a single nested `tools/go.mod` module so library consumers inherit nothing extra.
 - **Ratchet migration (`tools/gardenmigrate`):** Adopting a hardened stdlib shouldn't require a flag-day rewrite. `gardenmigrate` mechanically rewrites stdlib imports to `garden/...` and wraps existing incompatible call sites in `legacyconversions` so your codebase compiles on day 1 and you can enable `gardenlint` in CI immediately to stop new unsafe code from entering.
 - **Incremental burndown & agent skills (`tools/skills/`):** Dedicated agent skills (`garden-adopt`, `garden-burndown`, and `garden-headers-rollout`) help teams and coding agents steadily prune `legacyconversions` into idiomatic safe-by-construction code and roll out `web.dev/security` headers via `Report-Only` mode + the `tools/reporting/` collector before flipping to enforcement.
 
@@ -170,7 +170,7 @@ Gate `**/legacyconversions/**` and `**/uncheckedconversions/**` in `CODEOWNERS`,
 
 `garden/net/http`'s `SecurityHeaders` middleware is modeled on Go's `http.CrossOriginProtection` and enables all `web.dev/security` recommended headers (`CSP`, `COOP`, `COEP`, `CORP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) by default.
 
-Roll them out in Report-Only mode first alongside the standalone [`tools/reporting/`](tools/reporting/) collector module (see [tools/skills/garden-headers-rollout/SKILL.md](tools/skills/garden-headers-rollout/SKILL.md)):
+Roll them out in Report-Only mode first alongside the [`tools/reporting/`](tools/reporting/) collector package (in the `tools` module; see [tools/skills/garden-headers-rollout/SKILL.md](tools/skills/garden-headers-rollout/SKILL.md)):
 
 ```go
 sec := http.NewSecurityHeaders()
