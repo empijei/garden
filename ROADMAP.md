@@ -146,8 +146,8 @@ garden/
 Work is ordered by causal dependencies so independent packages can be developed in parallel once Phase 0 establishes the shared conventions.
 
 ### Phase 0 — Foundation & Verification Harness (Critical Path)
-1. **Initialize Go module** (`go.mod` for `github.com/empijei/garden`, Go 1.24+ floor, strictly zero external dependencies).
-2. **Define shared conventions** in `internal/raw` and a short design doc (`DESIGN.md`):
+1. **Initialize Go module** (`go.mod` for `github.com/empijei/garden`, Go 1.25+ floor, strictly zero external dependencies).
+2. **Define shared conventions** in `internal/raw` and `README.md`:
    - `stringConstant` pattern and sealed struct layout.
    - Dual escape-hatch layout: `legacyconversions` (migration debt) and `uncheckedconversions` (audited runtime construction), plus doc warnings.
    - Type-alias re-export conventions for stdlib compatibility.
@@ -214,7 +214,7 @@ Every package must ship with three categories of tests before it is considered c
 
 ## 6. Settled Design Decisions
 
-1. **Module Path & Go Version Floor:** `github.com/empijei/garden`, targeting **Go 1.24+** (leveraging native `os.Root` and `http.CrossOriginProtection`).
+1. **Module Path & Go Version Floor:** `github.com/empijei/garden`, targeting **Go 1.25+** (leveraging native `os.Root` and `http.CrossOriginProtection`).
 2. **Zero External Dependencies:** All runtime packages in the root `github.com/empijei/garden` module wrap the Go standard library directly with **zero third-party dependencies**. Tooling that needs `golang.org/x/tools/go/analysis` (`cmd/gardenlint`) lives in a separate nested `go.mod` so library consumers inherit no external dependencies.
 3. **`net/http` Interfaces + Static Analysis for `ResponseWriter`:** Keep standard `http.Handler` and `http.ResponseWriter` interfaces so adoption remains ergonomic across the Go ecosystem. Enforce safe response writing (preventing XSS / missing `Content-Type` / MIME sniffing) by providing typed helpers (`WriteHTML`, `WriteJSON`, `WriteText`, etc.) and banning raw `ResponseWriter` writes via a dedicated `gardenlint` pass.
 4. **Dual Escape Hatches:** Keep both `legacyconversions` (for incremental migration debt) and `uncheckedconversions` (for audited runtime construction), isolated behind `internal/raw`.

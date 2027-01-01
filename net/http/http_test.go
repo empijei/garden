@@ -1,0 +1,303 @@
+package http_test
+
+import (
+	"context"
+	"errors"
+	stdtmpl "html/template"
+	"net/http/httptest"
+	stdos "os"
+	"strings"
+	"testing"
+
+	"github.com/empijei/garden/html/template"
+	"github.com/empijei/garden/internal/compiletest"
+	"github.com/empijei/garden/net/http"
+	"github.com/empijei/garden/net/url"
+	gardenos "github.com/empijei/garden/os"
+)
+
+func TestSafeWriteHelpersAndSecurityHeaders(t *testing.T) {
+	sec := http.NewSecurityHeaders()
+	h := sec.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/html":
+			_ = http.WriteHTML(w, http.StatusOK, template.HTMLFromConstant("<h1>hi</h1>"))
+		case "/json":
+			_ = http.WriteJSON(w, http.StatusOK, map[string]string{"ok": "true"})
+		case "/text":
+			_ = http.WriteText(w, http.StatusOK, "plain")
+		case "/cookie":
+			_ = http.SetSecureCookie(w, &http.Cookie{Name: "sid", Value: "abc"})
+			http.WriteNoContent(w, http.StatusNoContent)
+		}
+	}))
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/html", nil))
+	for _, hdr := range []string{
+		"Content-Security-Policy",
+		"Cross-Origin-Opener-Policy",
+		"Cross-Origin-Embedder-Policy",
+		"Cross-Origin-Resource-Policy",
+		"Strict-Transport-Security",
+		"X-Content-Type-Options",
+		"X-Frame-Options",
+		"Referrer-Policy",
+		"Permissions-Policy",
+	} {
+		if got := rec.Header().Get(hdr); got == "" {
+			t.Errorf("missing default security header %s", hdr)
+		}
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+		t.Errorf("Content-Type = %q", ct)
+	}
+
+	// Report-Only mode with Reporting-Endpoints.
+	ro := http.NewSecurityHeaders()
+	ro.SetReportOnly(true)
+	if err := ro.SetReportingEndpoint("default", url.FromConstant("https://reports.example.com/v1")); err != nil {
+		t.Fatalf("SetReportingEndpoint: %v", err)
+	}
+	roRec := httptest.NewRecorder()
+	ro.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.WriteNoContent(w, http.StatusNoContent)
+	})).ServeHTTP(roRec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if roRec.Header().Get("Content-Security-Policy-Report-Only") == "" {
+		t.Error("expected Content-Security-Policy-Report-Only")
+	}
+	if roRec.Header().Get("Content-Security-Policy") != "" {
+		t.Error("did not expect enforcing CSP header in report-only mode")
+	}
+	if roRec.Header().Get("Cross-Origin-Opener-Policy-Report-Only") == "" {
+		t.Error("expected Cross-Origin-Opener-Policy-Report-Only")
+	}
+	if roRec.Header().Get("Cross-Origin-Embedder-Policy-Report-Only") == "" {
+		t.Error("expected Cross-Origin-Embedder-Policy-Report-Only")
+	}
+	if got := roRec.Header().Get("Reporting-Endpoints"); !strings.Contains(got, `default="https://reports.example.com/v1"`) {
+		t.Errorf("Reporting-Endpoints = %q", got)
+	}
+
+	// Bypass pattern.
+	sec.AddInsecureBypassPattern("/public")
+	bpRec := httptest.NewRecorder()
+	h.ServeHTTP(bpRec, httptest.NewRequest(http.MethodGet, "/public", nil))
+	if bpRec.Header().Get("Content-Security-Policy") != "" {
+		t.Error("expected bypassed route to skip CSP")
+	}
+
+	// Secure cookie enforcement.
+	cRec := httptest.NewRecorder()
+	h.ServeHTTP(cRec, httptest.NewRequest(http.MethodGet, "/cookie", nil))
+	sc := cRec.Header().Get("Set-Cookie")
+	if !strings.Contains(sc, "HttpOnly") || !strings.Contains(sc, "Secure") || !strings.Contains(sc, "SameSite=Lax") {
+		t.Errorf("cookie missing hardening flags: %q", sc)
+	}
+}
+
+func TestProtectHandlerBlocksCrossOriginCSRF(t *testing.T) {
+	h := http.ProtectHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.WriteNoContent(w, http.StatusOK)
+	}))
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/action", nil)
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for cross-site POST, got %d", rec.Code)
+	}
+}
+
+func TestClientSSRFAndServerValidation(t *testing.T) {
+	c := http.NewClient()
+	if err := c.SetTimeout(0); err == nil {
+		t.Fatal("expected non-positive client timeout to fail")
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url.FromConstant("http://169.254.169.254/latest/meta-data/"), nil)
+	if err != nil {
+		t.Fatalf("NewRequestWithContext: %v", err)
+	}
+	if _, err := c.Do(req); err == nil {
+		t.Fatal("expected SSRF request to metadata endpoint to fail")
+	}
+
+	srv := http.NewServer("127.0.0.1:0", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	if err := srv.SetReadTimeout(0); err == nil {
+		t.Fatal("expected SetReadTimeout(0) to fail")
+	}
+	if err := srv.SetWriteTimeout(0); err == nil {
+		t.Fatal("expected SetWriteTimeout(0) to fail")
+	}
+}
+
+func TestWriteTemplateAndNamedTemplate(t *testing.T) {
+	tmpl, err := template.New("page").Parse(template.TemplateFromConstant(`{{define "greet"}}<p>Hi {{.Name}}</p>{{end}}<main>{{.Body}}</main>`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	if err := http.WriteTemplate(rec, http.StatusOK, tmpl, struct{ Body string }{Body: "<script>alert(1)</script>"}); err != nil {
+		t.Fatalf("WriteTemplate: %v", err)
+	}
+	if rec.Header().Get("Content-Type") != "text/html; charset=utf-8" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected headers: %v", rec.Header())
+	}
+	if strings.Contains(rec.Body.String(), "<script>") {
+		t.Fatalf("XSS payload was not escaped: %s", rec.Body.String())
+	}
+
+	namedRec := httptest.NewRecorder()
+	if err := http.WriteNamedTemplate(namedRec, http.StatusCreated, tmpl, "greet", struct{ Name string }{Name: "Gopher"}); err != nil {
+		t.Fatalf("WriteNamedTemplate: %v", err)
+	}
+	if namedRec.Code != http.StatusCreated || namedRec.Body.String() != "<p>Hi Gopher</p>" {
+		t.Fatalf("WriteNamedTemplate = %d %q", namedRec.Code, namedRec.Body.String())
+	}
+
+	// Nil template and smuggled stdlib escape types return errors without writing headers/body.
+	nilRec := httptest.NewRecorder()
+	if err := http.WriteTemplate(nilRec, http.StatusOK, nil, nil); !errors.Is(err, template.ErrNilTemplate) {
+		t.Fatalf("WriteTemplate(nil) = %v, want ErrNilTemplate", err)
+	}
+	if nilRec.Body.Len() != 0 {
+		t.Fatalf("expected empty body on nil template error")
+	}
+	smugRec := httptest.NewRecorder()
+	if err := http.WriteTemplate(smugRec, http.StatusOK, tmpl, map[string]any{"Body": stdtmpl.HTML("<b>no</b>")}); err == nil {
+		t.Fatal("expected smuggled html/template.HTML to fail")
+	}
+	if smugRec.Body.Len() != 0 || smugRec.Header().Get("Content-Type") != "" {
+		t.Fatalf("expected no headers/body written on render error, got %v %q", smugRec.Header(), smugRec.Body.String())
+	}
+}
+
+func TestServeSafeFile(t *testing.T) {
+	root, cleanup, err := gardenos.OpenTempRoot("garden-safe-file-*")
+	if err != nil {
+		t.Fatalf("OpenTempRoot: %v", err)
+	}
+	defer cleanup()
+
+	pngBytes := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'}
+	wavBytes := []byte("RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00")
+	if err := root.WriteFile("ok.png", pngBytes, 0); err != nil {
+		t.Fatalf("write ok.png: %v", err)
+	}
+	if err := root.WriteFile("sound.wav", wavBytes, 0); err != nil {
+		t.Fatalf("write sound.wav: %v", err)
+	}
+	if err := root.WriteFile("page.html", []byte("<html>hi</html>"), 0); err != nil {
+		t.Fatalf("write page.html: %v", err)
+	}
+	if err := root.WriteFile("xss.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>`), 0); err != nil {
+		t.Fatalf("write xss.svg: %v", err)
+	}
+	if err := root.WriteFile("app.js", []byte("alert(1)"), 0); err != nil {
+		t.Fatalf("write app.js: %v", err)
+	}
+	if err := root.WriteFile("note.txt", []byte("hello"), 0); err != nil {
+		t.Fatalf("write note.txt: %v", err)
+	}
+	if err := root.WriteFile("evil.png", []byte("<html><script>alert(1)</script></html>"), 0); err != nil {
+		t.Fatalf("write evil.png: %v", err)
+	}
+	if err := root.WriteFile("fake.png", []byte("%PDF-1.7\n1 0 obj"), 0); err != nil {
+		t.Fatalf("write fake.png: %v", err)
+	}
+
+	// Valid PNG succeeds with Range support.
+	req := httptest.NewRequest(http.MethodGet, "/ok.png", nil)
+	req.Header.Set("Range", "bytes=0-7")
+	rec := httptest.NewRecorder()
+	if err := http.ServeSafeFileFromRoot(rec, req, root, "ok.png"); err != nil {
+		t.Fatalf("ServeSafeFileFromRoot(ok.png): %v", err)
+	}
+	if rec.Code != 206 || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected ok.png response: %d %v", rec.Code, rec.Header())
+	}
+	if rec.Body.Len() != 8 {
+		t.Fatalf("expected 8-byte range body, got %d", rec.Body.Len())
+	}
+
+	// Valid WAV audio succeeds.
+	wavRec := httptest.NewRecorder()
+	if err := http.ServeSafeFileFromRoot(wavRec, httptest.NewRequest(http.MethodGet, "/sound.wav", nil), root, "sound.wav"); err != nil {
+		t.Fatalf("ServeSafeFileFromRoot(sound.wav): %v", err)
+	}
+	if wavRec.Code != http.StatusOK || !strings.HasPrefix(wavRec.Header().Get("Content-Type"), "audio/") {
+		t.Fatalf("unexpected sound.wav response: %d %v", wavRec.Code, wavRec.Header())
+	}
+
+	// Dangerous or disguised files are rejected before writing anything.
+	for _, bad := range []string{"page.html", "xss.svg", "app.js", "note.txt", "evil.png", "fake.png"} {
+		badRec := httptest.NewRecorder()
+		err := http.ServeSafeFileFromRoot(badRec, httptest.NewRequest(http.MethodGet, "/"+bad, nil), root, bad)
+		if !errors.Is(err, http.ErrDisallowedMediaType) {
+			t.Errorf("ServeSafeFileFromRoot(%s) = %v, want ErrDisallowedMediaType", bad, err)
+		}
+		if badRec.Body.Len() != 0 || badRec.Header().Get("Content-Type") != "" {
+			t.Errorf("ServeSafeFileFromRoot(%s) wrote response despite error: %v %q", bad, badRec.Header(), badRec.Body.String())
+		}
+	}
+
+	// Ensure traversal via ServeSafeFileFromRoot is rejected by os.Root.
+	if err := http.ServeSafeFileFromRoot(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil), root, "../../etc/passwd"); err == nil {
+		t.Error("expected traversal in ServeSafeFileFromRoot to fail")
+	}
+
+	// Smoke-test ServeSafeFile with a TrustedPath (negative compile test checks raw string rejection).
+	if _, err := stdos.Stat("/dev/null"); err == nil {
+		err = http.ServeSafeFile(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil), gardenos.PathFromConstant("/dev/null"))
+		if !errors.Is(err, http.ErrDisallowedMediaType) {
+			t.Fatalf("ServeSafeFile(/dev/null) = %v, want ErrDisallowedMediaType", err)
+		}
+	}
+}
+
+func TestCompileTimeSafety(t *testing.T) {
+	compiletest.RunNegativeCases(t, []compiletest.NegativeCase{
+		{
+			Name: "raw_string_WriteHTML",
+			Src: `package p
+import "github.com/empijei/garden/net/http"
+func bad(w http.ResponseWriter, s string) { _ = http.WriteHTML(w, 200, s) }
+`,
+		},
+		{
+			Name: "raw_string_ServeSafeFile",
+			Src: `package p
+import "github.com/empijei/garden/net/http"
+func bad(w http.ResponseWriter, r *http.Request, s string) { _ = http.ServeSafeFile(w, r, s) }
+`,
+		},
+		{
+			Name: "html_not_allowed_in_Redirect",
+			Src: `package p
+import (
+	"github.com/empijei/garden/html/template"
+	"github.com/empijei/garden/net/http"
+)
+func bad(w http.ResponseWriter, r *http.Request, h template.TrustedHTML) { http.Redirect(w, r, h, 302) }
+`,
+		},
+		{
+			Name: "raw_string_NewRequestWithContext",
+			Src: `package p
+import (
+	"context"
+	"github.com/empijei/garden/net/http"
+)
+func bad(s string) { _, _ = http.NewRequestWithContext(context.Background(), "GET", s, nil) }
+`,
+		},
+		{
+			Name: "DefaultServeMux_removed",
+			Src: `package p
+import "github.com/empijei/garden/net/http"
+var _ = http.DefaultServeMux
+`,
+		},
+	})
+}

@@ -1,0 +1,86 @@
+// Package json provides a hardened replacement for encoding/json with
+// size-bounded decoding, DisallowUnknownFields enabled by default, and
+// trailing-token rejection.
+package json
+
+import (
+	"bytes"
+	stdjson "encoding/json"
+	"errors"
+	"fmt"
+	"io"
+)
+
+// DefaultMaxBytes is the default maximum JSON payload size (10 MiB).
+const DefaultMaxBytes int64 = 10 << 20
+
+// ErrInputTooLarge is returned when input exceeds the configured size limit.
+var ErrInputTooLarge = errors.New("garden/encoding/json: input exceeds maximum size")
+
+type (
+	RawMessage  = stdjson.RawMessage
+	Number      = stdjson.Number
+	Marshaler   = stdjson.Marshaler
+	Unmarshaler = stdjson.Unmarshaler
+	Encoder     = stdjson.Encoder
+	Decoder     = stdjson.Decoder
+)
+
+var (
+	Marshal       = stdjson.Marshal
+	MarshalIndent = stdjson.MarshalIndent
+	NewEncoder    = stdjson.NewEncoder
+	Valid         = stdjson.Valid
+)
+
+// Unmarshal decodes data into v enforcing DefaultMaxBytes, DisallowUnknownFields,
+// and forbidding trailing JSON tokens.
+func Unmarshal(data []byte, v any) error {
+	return UnmarshalLenient(data, DefaultMaxBytes, false, v)
+}
+
+// UnmarshalLenient decodes data into v with an explicit byte limit and optional
+// allowance for unknown fields.
+func UnmarshalLenient(data []byte, maxBytes int64, allowUnknown bool, v any) error {
+	if maxBytes <= 0 {
+		return errors.New("garden/encoding/json: maxBytes must be positive")
+	}
+	if int64(len(data)) > maxBytes {
+		return fmt.Errorf("%w: %d > %d", ErrInputTooLarge, len(data), maxBytes)
+	}
+	dec := stdjson.NewDecoder(bytes.NewReader(data))
+	if !allowUnknown {
+		dec.DisallowUnknownFields()
+	}
+	if err := dec.Decode(v); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return errors.New("garden/encoding/json: unexpected trailing JSON data")
+	}
+	return nil
+}
+
+// NewDecoder reads at most DefaultMaxBytes from r and returns a strict Decoder
+// with DisallowUnknownFields enabled.
+func NewDecoder(r io.Reader) (*Decoder, error) {
+	return NewDecoderWithLimit(r, DefaultMaxBytes)
+}
+
+// NewDecoderWithLimit reads at most maxBytes from r (returning ErrInputTooLarge
+// if more data is present) and returns a strict Decoder.
+func NewDecoderWithLimit(r io.Reader, maxBytes int64) (*Decoder, error) {
+	if maxBytes <= 0 {
+		return nil, errors.New("garden/encoding/json: maxBytes must be positive")
+	}
+	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%w: exceeds %d bytes", ErrInputTooLarge, maxBytes)
+	}
+	dec := stdjson.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec, nil
+}
