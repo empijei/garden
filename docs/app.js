@@ -107,57 +107,7 @@
     setActive(sections[0].id);
   }
 
-  // 4. Interactive search & tier filter on packages.html
-  var searchInput = document.querySelector("[data-pkg-search]");
-  var filterPills = Array.prototype.slice.call(document.querySelectorAll("[data-tier-filter]"));
-  var pkgRows = Array.prototype.slice.call(document.querySelectorAll("[data-pkg-row]"));
-  var countEl = document.querySelector("[data-pkg-count]");
-  var emptyEl = document.querySelector("[data-pkg-empty]");
-
-  if (pkgRows.length > 0) {
-    var activeTier = "all";
-
-    var applyFilter = function () {
-      var q = searchInput ? searchInput.value.trim().toLowerCase() : "";
-      var visible = 0;
-
-      pkgRows.forEach(function (row) {
-        var tier = row.getAttribute("data-tier") || "";
-        var text = (row.getAttribute("data-search") || row.textContent).toLowerCase();
-        var matchTier = activeTier === "all" || tier === activeTier;
-        var matchQuery = !q || text.indexOf(q) !== -1;
-        var show = matchTier && matchQuery;
-        row.classList.toggle("is-hidden", !show);
-        if (show) visible++;
-      });
-
-      if (countEl) {
-        countEl.textContent = "Showing " + visible + " of " + pkgRows.length + " packages";
-      }
-      if (emptyEl) {
-        emptyEl.classList.toggle("is-hidden", visible > 0);
-      }
-    };
-
-    if (searchInput) {
-      searchInput.addEventListener("input", applyFilter);
-    }
-
-    filterPills.forEach(function (pill) {
-      pill.addEventListener("click", function () {
-        activeTier = pill.getAttribute("data-tier-filter") || "all";
-        filterPills.forEach(function (p) {
-          p.classList.toggle("is-active", p === pill);
-          p.setAttribute("aria-pressed", String(p === pill));
-        });
-        applyFilter();
-      });
-    });
-
-    applyFilter();
-  }
-
-  // 5. Optional tab switchers (e.g. code examples)
+  // 4. Tab switchers
   document.querySelectorAll("[data-tabs]").forEach(function (container) {
     var buttons = Array.prototype.slice.call(container.querySelectorAll("[role='tab']"));
     var panels = Array.prototype.slice.call(container.querySelectorAll("[role='tabpanel']"));
