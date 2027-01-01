@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Adoption &amp; CLI Reference | garden</title>
+  <title>Adoption | garden</title>
   <meta name="description" content="Migrate existing Go repositories to garden using gardenmigrate, gardenlint, gardenreview, and reporting-collector." />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -34,10 +34,6 @@
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
           GitHub
         </a>
-        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet online)">
-          GoDoc
-          <span class="pill-badge">soon</span>
-        </a>
       </div>
 
       <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
@@ -58,8 +54,7 @@
         <a class="nav-link" href="packages.html">Packages</a>
       </div>
       <div class="mobile-nav-actions">
-        <a class="action-pill" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
-        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc <span class="pill-badge">soon</span></a>
+        <a class="action-pill" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>
   </header>
@@ -67,11 +62,8 @@
   <main id="main">
     <section class="page-banner">
       <div class="container">
-        <span class="eyebrow">Adoption &amp; Tooling</span>
         <h1>Migrating an Existing Repo</h1>
-        <p class="lead">
-          Rewrite imports automatically, record a baseline of existing dynamic call sites, block regressions in CI, and clean up legacy sites incrementally.
-        </p>
+        <p class="lead">Rewrite imports, snapshot existing dynamic call sites into a baseline, block regressions in CI, and burn down legacy sites over time.</p>
       </div>
     </section>
 
@@ -79,271 +71,96 @@
       <aside class="doc-toc" aria-label="On this page">
         <div class="toc-title">On this page</div>
         <ul class="toc-list">
-          <li><a href="#onboarding">Onboarding Steps</a></li>
-          <li><a href="#templates">CI, CODEOWNERS &amp; AGENTS.md</a></li>
-          <li><a href="#skills">Agent Skills</a></li>
-          <li><a href="#burndown">Burndown Reference</a></li>
-          <li><a href="#headers-rollout">Security Headers Rollout</a></li>
+          <li><a href="#onboarding">Steps</a></li>
+          <li><a href="#ci">CI &amp; CODEOWNERS</a></li>
+          <li><a href="#burndown">Burndown</a></li>
+          <li><a href="#headers-rollout">Headers Rollout</a></li>
           <li><a href="#cli-reference">CLI Reference</a></li>
         </ul>
       </aside>
 
       <article class="doc-content">
         <section id="onboarding">
-          <h2>Onboarding Steps</h2>
-          <p>
-            The <code>tools</code> module requires <strong>Go 1.26+</strong>; the core <code>garden</code> library targets <strong>Go 1.25+</strong> with zero external dependencies.
-          </p>
+          <h2>Steps</h2>
+          <p>The <code>tools</code> module requires Go 1.26+.</p>
 
-          <figure class="doc-figure">
-            <img src="assets/garden-tending.jpg" alt="Two Go gophers inspecting pots and pruning weeds in a garden" width="1408" height="768" />
-          </figure>
-
-          <ol class="step-list">
-            <li class="step-item">
-              <h3>Install the CLIs</h3>
-              <div class="code-card">
-                <div class="code-header"><span class="code-header-label">shell</span></div>
-<pre><code>go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
+          <div class="code-card">
+            <div class="code-header"><span class="code-header-label">shell</span></div>
+<pre><code><span class="tok-cm"># 1. Install CLIs</span>
+go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
 go install github.com/empijei/garden/tools/gardenmigrate/cmd/gardenmigrate@latest
-go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest</code></pre>
-              </div>
-            </li>
+go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest
 
-            <li class="step-item">
-              <h3>Rewrite imports and call sites</h3>
-              <p>Preview, then apply. <code>gardenmigrate rewrite</code> updates supported imports (<code>database/sql</code>, <code>os/exec</code>, <code>regexp</code>, <code>os</code>, <code>net/url</code>, <code>html/template</code>, <code>text/template</code>, <code>fmt</code>), wraps constants safely, and puts dynamic expressions in <code>legacyconversions</code>:</p>
-              <div class="code-card">
-                <div class="code-header"><span class="code-header-label">shell</span></div>
-<pre><code>gardenmigrate rewrite .
-gardenmigrate rewrite -write .</code></pre>
-              </div>
-              <p>Fix remaining manual surfaces:</p>
-              <ul>
-                <li>Replace <code>http.DefaultServeMux</code>, <code>http.DefaultClient</code>, and <code>http.ListenAndServe</code> with <code>NewServeMux()</code>, <code>NewClient()</code>, and <code>NewServer(addr, handler)</code>.</li>
-                <li>Replace raw <code>http.ResponseWriter</code> writes (<code>w.Write</code>, <code>io.WriteString</code>, <code>fmt.Fprintf</code>, <code>io.Copy</code>) with <code>WriteHTML</code>, <code>WriteTemplate</code>, <code>WriteJSON</code>, <code>WriteText</code>, <code>WriteNoContent</code>, <code>Error</code>, or <code>Redirect</code>.</li>
-                <li>Replace <code>_ "net/http/pprof"</code> with <code>pprof.Register(adminMux)</code> on an internal listener.</li>
-                <li>Replace banned crypto (<code>md5</code>, <code>sha1</code>, <code>des</code>, <code>rc4</code>, <code>math/rand</code>) and <code>encoding/gob</code>.</li>
-              </ul>
-            </li>
+<span class="tok-cm"># 2. Preview, then apply import &amp; call-site rewrites</span>
+gardenmigrate rewrite .
+gardenmigrate rewrite -write .
 
-            <li class="step-item">
-              <h3>Run tests and record the baseline</h3>
-              <div class="code-card">
-                <div class="code-header"><span class="code-header-label">shell</span></div>
-<pre><code>go test -race ./...
+<span class="tok-cm"># 3. Fix manual surfaces (DefaultServeMux/DefaultClient, raw ResponseWriter writes, pprof, banned crypto)</span>
+go test -race ./...
+
+<span class="tok-cm"># 4. Record baseline</span>
 gardenmigrate burndown -write-baseline=.garden-baseline.json .</code></pre>
-              </div>
-            </li>
-
-            <li class="step-item">
-              <h3>Enable CI and review gates</h3>
-              <p>Add <code>gardenlint -baseline=.garden-baseline.json ./...</code> and <code>gardenreview</code> to CI, protect escape-hatch paths in <code>CODEOWNERS</code>, and add the policy snippet to <code>AGENTS.md</code>.</p>
-            </li>
-          </ol>
+          </div>
         </section>
 
-        <section id="templates">
-          <h2>CI, CODEOWNERS &amp; AGENTS.md Templates</h2>
+        <section id="ci">
+          <h2>CI &amp; CODEOWNERS</h2>
           <p>
-            Source templates are in <a href="https://github.com/empijei/garden/tree/main/tools/templates" target="_blank" rel="noopener noreferrer"><code>tools/templates/</code></a>.
+            Drop-in templates for GitHub Actions, <code>CODEOWNERS</code>, and <code>AGENTS.md</code> are in <a href="https://github.com/empijei/garden/tree/main/tools/templates" target="_blank" rel="noopener noreferrer"><code>tools/templates/</code></a>. Agent skills live in <a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code></a> (<code>garden-adopt</code>, <code>garden-burndown</code>, <code>garden-headers-rollout</code>).
           </p>
 
-          <h3>GitHub Actions (<code>tools/templates/github-workflow.yml.tmpl</code>)</h3>
           <div class="code-card">
-            <div class="code-header"><span class="code-header-label">.github/workflows/garden.yml</span></div>
-<pre><code>name: Garden Security Gates
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-
-jobs:
-  garden:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-
-      - name: Install garden tooling
-        run: |
-          go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
-          go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest
-
-      - name: Run tests
-        run: go test -race ./...
-
-      - name: Run gardenlint with baseline ratchet
-        run: gardenlint -baseline=.garden-baseline.json ./...
-
-      - name: Review PR diff for escape-hatch regressions
-        if: github.event_name == 'pull_request'
-        run: |
-          gardenreview -range="origin/${{ github.base_ref }}...HEAD" -format=github -require-audit-comment
-          gardenreview -range="origin/${{ github.base_ref }}...HEAD" -format=markdown -fail-on-errors=false &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
+            <div class="code-header"><span class="code-header-label">CI checks</span></div>
+<pre><code>go test -race ./...
+gardenlint -baseline=.garden-baseline.json ./...
+gardenreview -range="origin/main...HEAD" -format=github -require-audit-comment</code></pre>
           </div>
 
-          <h3>CODEOWNERS (<code>tools/templates/CODEOWNERS.tmpl</code>)</h3>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">CODEOWNERS</span></div>
-<pre><code># Replace @org/security with your team
-.garden-baseline.json              @org/security
-**/legacyconversions/**            @org/security
-**/uncheckedconversions/**         @org/security</code></pre>
-          </div>
-
-          <h3>Coding-Agent Policy (<code>tools/templates/AGENTS.md.tmpl</code>)</h3>
-          <div class="code-card">
-            <div class="code-header"><span class="code-header-label">AGENTS.md</span></div>
-<pre><code># Garden Security Policy for Coding Agents &amp; Contributors
-
-This repository uses [`github.com/empijei/garden`](https://github.com/empijei/garden) to enforce compile-time security boundaries.
-
-## Hard Rules (Post-Adoption)
-
-1. **NEVER introduce `*/legacyconversions` in new or modified code.**
-   - `legacyconversions` exists solely for mechanical initial onboarding via `gardenmigrate`.
-   - Do **not** import or call `legacyconversions.RiskilyAssume*` to silence a compile error during feature work, bug fixes, or refactoring.
-   - Instead, refactor to safe-by-construction `garden` idioms:
-     - SQL: parameterized `sql.New("...")` + `sql.Concat` / `sql.Join`
-     - Commands: `exec.NewCommand("...")` or an explicit `switch` allowlist
-     - Paths: `os.OpenRoot(os.PathFromConstant("..."))` + `filepath.SafeRelJoin`
-     - URLs/Redirects: `url.FromConstant`, `url.SanitizeRelativePath`, `http.RedirectSameOrigin`, `http.RedirectAllowlistedHost`, `url.ResourceWithPathSegments`
-     - HTML/Templates: `template.HTMLFromConstant`, `template.HTMLEscape`, `template.TemplateFromConstant`, `template.ParseFS`
-     - HTTP responses: `http.WriteHTML`, `http.WriteTemplate`, `http.WriteJSON`, `http.WriteText`, `http.WriteBytes`, `http.Stream`, `http.WriteDownload`, `http.ServeSafeFile`
-2. **NEVER introduce `*/uncheckedconversions` autonomously.**
-   - If a compile-time constant or safe parser genuinely cannot express a trusted runtime boundary, **stop and ask a human security reviewer** before adding `uncheckedconversions`, and document the invariant with a `// garden:audit &lt;reason&gt;` comment.
-3. **NEVER manually add entries to `.garden-baseline.json`.**
-   - `.garden-baseline.json` may only shrink as `legacyconversions` sites are burned down.
-4. **Always run verification before finishing:**
-   ```bash
-   go test -race ./...
-   gardenlint -baseline=.garden-baseline.json ./...
-   ```</code></pre>
-          </div>
-        </section>
-
-        <section id="skills">
-          <h2>Agent Skills</h2>
-          <p>Included in <a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code></a>:</p>
-          <div class="grid-3">
-            <div class="card">
-              <h3><code>garden-adopt</code></h3>
-              <p>Runs <code>gardenmigrate rewrite</code>, handles manual HTTP/crypto changes, creates <code>.garden-baseline.json</code>, and wires CI + <code>AGENTS.md</code>.</p>
-              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/tools/skills/garden-adopt/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md &rarr;</a>
-            </div>
-            <div class="card">
-              <h3><code>garden-burndown</code></h3>
-              <p>Lists sites with <code>gardenmigrate burndown -json</code>, refactors one package per PR, and shrinks <code>.garden-baseline.json</code>.</p>
-              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/tools/skills/garden-burndown/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md &rarr;</a>
-            </div>
-            <div class="card">
-              <h3><code>garden-headers-rollout</code></h3>
-              <p>Sets up the <code>reporting</code> collector, enables Report-Only mode, triages reports, and switches to enforcement.</p>
-              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/tools/skills/garden-headers-rollout/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md &rarr;</a>
-            </div>
+<pre><code>.garden-baseline.json       @org/security
+**/legacyconversions/**     @org/security
+**/uncheckedconversions/**  @org/security</code></pre>
           </div>
         </section>
 
         <section id="burndown">
-          <h2>Burndown Reference</h2>
-          <p>
-            List remaining sites with <code>gardenmigrate burndown -json .</code> and replace them with safe equivalents:
-          </p>
+          <h2>Burndown</h2>
+          <p>List remaining sites with <code>gardenmigrate burndown -json .</code> and replace them:</p>
           <div class="table-wrap">
             <table>
               <thead>
-                <tr>
-                  <th>Legacy Conversion</th>
-                  <th>Replacement</th>
-                </tr>
+                <tr><th>Legacy Call</th><th>Replacement</th></tr>
               </thead>
               <tbody>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedSQL</code></td>
-                  <td>Parameterize values (<code>?</code> / <code>$1</code>); combine static clauses with <code>sql.Concat</code> / <code>sql.Join</code> over <code>sql.New("...")</code>.</td>
-                </tr>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedCommand</code></td>
-                  <td><code>exec.NewCommand("...")</code> or a <code>switch</code> allowlist; pass minimal env with <code>cmd.SetEnv</code>.</td>
-                </tr>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedPath</code></td>
-                  <td><code>os.OpenRoot(os.PathFromConstant(...))</code> with <code>filepath.SafeRelJoin</code>.</td>
-                </tr>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedEnvValue</code></td>
-                  <td><code>os.EnvValueFromConstant</code> or avoid mutating process env.</td>
-                </tr>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedURL</code> / <code>TrustedResourceURL</code></td>
-                  <td><code>url.ParseHTTPS</code>, <code>url.ParseHTTPOrHTTPS</code>, <code>url.SanitizeRelativePath</code>, or <code>url.ResourceWithPathSegments</code>.</td>
-                </tr>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedHTML</code> / <code>Script</code> / <code>Style</code> / <code>Template</code></td>
-                  <td><code>template.HTMLEscape</code>, <code>template.HTMLConcat</code>, compiled <code>html/template</code> (or <code>ParseFS</code>), and <code>ScriptTagWithNonce</code>.</td>
-                </tr>
-                <tr>
-                  <td><code>RiskilyAssumeTrustedRegex</code></td>
-                  <td><code>regexp.FromConstant</code> for fixed patterns or <code>regexp.FromLiteral</code> for user text.</td>
-                </tr>
+                <tr><td><code>RiskilyAssumeTrustedSQL</code></td><td>Parameters (<code>?</code> / <code>$1</code>) + <code>sql.Concat</code> / <code>sql.Join</code></td></tr>
+                <tr><td><code>RiskilyAssumeTrustedCommand</code></td><td><code>exec.NewCommand("...")</code> or <code>switch</code> allowlist</td></tr>
+                <tr><td><code>RiskilyAssumeTrustedPath</code></td><td><code>os.OpenRoot</code> + <code>filepath.SafeRelJoin</code></td></tr>
+                <tr><td><code>RiskilyAssumeTrustedEnvValue</code></td><td><code>os.EnvValueFromConstant</code></td></tr>
+                <tr><td><code>RiskilyAssumeTrustedURL</code> / <code>ResourceURL</code></td><td><code>url.ParseHTTPS</code>, <code>SanitizeRelativePath</code>, <code>ResourceWithPathSegments</code></td></tr>
+                <tr><td><code>RiskilyAssumeTrustedHTML</code> / <code>Template</code></td><td><code>template.HTMLEscape</code>, <code>HTMLConcat</code>, <code>ParseFS</code>, <code>ScriptTagWithNonce</code></td></tr>
+                <tr><td><code>RiskilyAssumeTrustedRegex</code></td><td><code>regexp.FromConstant</code> or <code>regexp.FromLiteral</code></td></tr>
               </tbody>
             </table>
           </div>
           <p>
-            After each PR, run <code>go test -race ./...</code>, update the baseline with <code>gardenmigrate burndown -write-baseline=.garden-baseline.json .</code>, and verify with <code>gardenlint -baseline=.garden-baseline.json ./...</code>. Once <code>legacy_count</code> is <code>0</code>, delete <code>.garden-baseline.json</code>.
+            Re-run <code>gardenmigrate burndown -write-baseline=.garden-baseline.json .</code> after each cleanup PR. Delete <code>.garden-baseline.json</code> once <code>legacy_count</code> hits <code>0</code>. If a runtime string genuinely cannot be made constant, use <code>uncheckedconversions</code> with a <code>// garden:audit &lt;reason&gt;</code> comment.
           </p>
-          <div class="callout warning">
-            <div class="callout-title">Runtime boundaries</div>
-            <p>
-              If a runtime string cannot be made constant or parsed (e.g. a signed query from a verified artifact), get security review before adding <code>uncheckedconversions</code> and document it with <code>// garden:audit &lt;reason&gt;</code>.
-            </p>
-          </div>
         </section>
 
         <section id="headers-rollout">
           <h2>Security Headers Rollout</h2>
           <p>
-            <code>SecurityHeaders</code> enables strict CSP, COOP, COEP, CORP, HSTS, <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, and <code>Permissions-Policy</code> by default. Roll them out with <a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>tools/reporting</code></a>:
+            Start <code>SecurityHeaders</code> in Report-Only mode with <a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>tools/reporting</code></a>, fix violations, then flip <code>SetReportOnly(false)</code>:
           </p>
-          <ol class="step-list">
-            <li class="step-item">
-              <h3>Deploy the collector</h3>
-              <p>Run <code>tools/reporting/cmd/reporting-collector</code> or mount <code>reporting.NewHandler(reporting.Config{Sink: ..., AllowedOrigins: ...})</code>. Use <code>reporting.NewSlogSink(logger)</code> for logs or <code>reporting.NewMemorySink(max)</code> in staging.</p>
-            </li>
-            <li class="step-item">
-              <h3>Start in Report-Only mode</h3>
-              <div class="code-card">
-                <div class="code-header"><span class="code-header-label">report_only.go</span></div>
+          <div class="code-card">
+            <div class="code-header"><span class="code-header-label">report_only.go</span></div>
 <pre><code>sec := http.<span class="tok-fn">NewSecurityHeaders</span>()
 sec.<span class="tok-fn">SetReportOnly</span>(<span class="tok-kw">true</span>)
-<span class="tok-kw">if</span> err := sec.<span class="tok-fn">SetReportingEndpoint</span>(<span class="tok-str">"default"</span>, url.<span class="tok-fn">FromConstant</span>(<span class="tok-str">"https://reports.example.com/v1/security"</span>)); err != <span class="tok-kw">nil</span> {
-    <span class="tok-kw">return</span> err
-}
+_ = sec.<span class="tok-fn">SetReportingEndpoint</span>(<span class="tok-str">"default"</span>, url.<span class="tok-fn">FromConstant</span>(<span class="tok-str">"https://reports.example.com/v1/security"</span>))
+
 handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span class="tok-fn">Handler</span>(sec.<span class="tok-fn">Handler</span>(mux))</code></pre>
-              </div>
-              <p>Emits <code>*-Report-Only</code> headers and <code>Reporting-Endpoints</code> without blocking traffic.</p>
-            </li>
-            <li class="step-item">
-              <h3>Fix reported violations</h3>
-              <ul>
-                <li><strong><code>csp-violation</code>:</strong> Move inline scripts/styles to <code>'self'</code> files or nonces (<code>http.CSPNonce(ctx)</code>), or allowlist verified origins in <code>SetCSP(...)</code>.</li>
-                <li><strong><code>coep</code>:</strong> Add <code>Cross-Origin-Resource-Policy</code> or CORS headers on cross-origin subresources.</li>
-                <li><strong><code>coop</code>:</strong> Set <code>sec.SetCOOP("same-origin-allow-popups")</code> if OAuth/payment popups need <code>window.opener</code>.</li>
-                <li><strong>Legacy routes:</strong> Use <code>sec.AddInsecureBypassPattern("/legacy/...")</code> for temporary exemptions.</li>
-              </ul>
-            </li>
-            <li class="step-item">
-              <h3>Switch to enforcement</h3>
-              <p>Set <code>sec.SetReportOnly(false)</code> once reports are clean, keeping <code>Reporting-Endpoints</code> enabled.</p>
-            </li>
-          </ol>
+          </div>
         </section>
 
         <section id="cli-reference">
@@ -356,12 +173,12 @@ handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span cla
                 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>-allow-legacy</code></td><td><code>false</code></td><td>Allow <code>garden/.../legacyconversions</code> imports during migration.</td></tr>
-                <tr><td><code>-allow-unchecked</code></td><td><code>""</code></td><td>Comma-separated package paths allowed to import <code>.../uncheckedconversions</code>.</td></tr>
-                <tr><td><code>-allow-stdlib</code></td><td><code>""</code></td><td>Global (<code>math/rand/v2</code>) or per-package (<code>example.com/app/adapter=database/sql|reflect</code>; supports <code>/*</code>) exemptions.</td></tr>
-                <tr><td><code>-baseline</code></td><td><code>""</code></td><td>Path to <code>.garden-baseline.json</code> generated by <code>gardenmigrate burndown -write-baseline</code>.</td></tr>
-                <tr><td><code>-git-diff</code></td><td><code>""</code></td><td>Git ref/range (e.g. <code>origin/main...HEAD</code>) to flag added escape-hatch lines.</td></tr>
-                <tr><td><code>-check-tests</code></td><td><code>false</code></td><td>Also run checks on <code>*_test.go</code> files.</td></tr>
+                <tr><td><code>-allow-legacy</code></td><td><code>false</code></td><td>Allow <code>legacyconversions</code> imports during migration.</td></tr>
+                <tr><td><code>-allow-unchecked</code></td><td><code>""</code></td><td>Comma-separated packages allowed to import <code>uncheckedconversions</code>.</td></tr>
+                <tr><td><code>-allow-stdlib</code></td><td><code>""</code></td><td>Global or per-package stdlib exemptions (e.g. <code>pkg/a=reflect</code>, supports <code>/*</code>).</td></tr>
+                <tr><td><code>-baseline</code></td><td><code>""</code></td><td>Path to <code>.garden-baseline.json</code>.</td></tr>
+                <tr><td><code>-git-diff</code></td><td><code>""</code></td><td>Git diff range (e.g. <code>origin/main...HEAD</code>) to flag added escape hatches.</td></tr>
+                <tr><td><code>-check-tests</code></td><td><code>false</code></td><td>Also check <code>*_test.go</code> files.</td></tr>
               </tbody>
             </table>
           </div>
@@ -370,13 +187,13 @@ handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span cla
           <div class="table-wrap">
             <table>
               <thead>
-                <tr><th>Subcommand / Flag</th><th>Default</th><th>Description</th></tr>
+                <tr><th>Command</th><th>Description</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>rewrite [-write] &lt;dir&gt;</code></td><td>dry-run</td><td>Rewrites stdlib imports to <code>garden/...</code>, wraps literals safely, and wraps dynamic sites in <code>legacyconversions</code>.</td></tr>
-                <tr><td><code>burndown -json &lt;dir&gt;</code></td><td><code>false</code></td><td>Outputs JSON list of remaining escape-hatch sites.</td></tr>
-                <tr><td><code>burndown -max=N &lt;dir&gt;</code></td><td><code>-1</code> (off)</td><td>Exits non-zero if <code>legacyconversions</code> count exceeds <code>N</code>.</td></tr>
-                <tr><td><code>burndown -write-baseline=PATH &lt;dir&gt;</code></td><td><code>""</code></td><td>Writes <code>.garden-baseline.json</code> to <code>PATH</code>.</td></tr>
+                <tr><td><code>rewrite [-write] &lt;dir&gt;</code></td><td>Dry-run (or apply with <code>-write</code>) stdlib-to-garden rewrites.</td></tr>
+                <tr><td><code>burndown -json &lt;dir&gt;</code></td><td>List remaining escape-hatch sites as JSON.</td></tr>
+                <tr><td><code>burndown -max=N &lt;dir&gt;</code></td><td>Exit non-zero if <code>legacyconversions</code> count exceeds <code>N</code>.</td></tr>
+                <tr><td><code>burndown -write-baseline=PATH &lt;dir&gt;</code></td><td>Write <code>.garden-baseline.json</code>.</td></tr>
               </tbody>
             </table>
           </div>
@@ -388,11 +205,10 @@ handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span cla
                 <tr><th>Flag</th><th>Default</th><th>Description</th></tr>
               </thead>
               <tbody>
-                <tr><td><code>-range</code></td><td><code>""</code></td><td>Git diff range (e.g. <code>origin/main...HEAD</code>); reads stdin if omitted.</td></tr>
-                <tr><td><code>-diff-file</code></td><td><code>""</code></td><td>Path to a unified diff file.</td></tr>
-                <tr><td><code>-format</code></td><td><code>markdown</code></td><td>Output format: <code>markdown</code> (or <code>text</code>), <code>github</code>, or <code>sarif</code>.</td></tr>
-                <tr><td><code>-require-audit-comment</code></td><td><code>false</code></td><td>Require <code>// garden:audit &lt;reason&gt;</code> on added <code>uncheckedconversions</code> calls.</td></tr>
-                <tr><td><code>-fail-on-errors</code></td><td><code>true</code></td><td>Exit non-zero on error-severity findings (including baseline inflation).</td></tr>
+                <tr><td><code>-range</code> / <code>-diff-file</code></td><td>stdin</td><td>Git diff range or unified diff file.</td></tr>
+                <tr><td><code>-format</code></td><td><code>markdown</code></td><td><code>markdown</code>, <code>text</code>, <code>github</code>, or <code>sarif</code>.</td></tr>
+                <tr><td><code>-require-audit-comment</code></td><td><code>false</code></td><td>Require <code>// garden:audit &lt;reason&gt;</code> on added <code>uncheckedconversions</code>.</td></tr>
+                <tr><td><code>-fail-on-errors</code></td><td><code>true</code></td><td>Exit non-zero on error-severity findings.</td></tr>
               </tbody>
             </table>
           </div>
@@ -418,47 +234,9 @@ handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span cla
 
   <footer class="site-footer">
     <div class="container">
-      <img class="footer-gopher" src="assets/gopher-peek.svg" alt="" width="120" height="72" aria-hidden="true" />
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="index.html">
-            <img src="assets/favicon.svg" alt="" width="28" height="28" />
-            <span>garden</span>
-          </a>
-          <p>Hardened, zero-dependency replacement for the Go standard library (Go 1.25+).</p>
-        </div>
-        <div class="footer-col">
-          <h4>Docs</h4>
-          <ul>
-            <li><a href="index.html">Overview</a></li>
-            <li><a href="philosophy.html">Philosophy</a></li>
-            <li><a href="usage.html">Usage</a></li>
-            <li><a href="adoption.html">Adoption</a></li>
-            <li><a href="packages.html">Packages</a></li>
-          </ul>
-        </div>
-        <div class="footer-col">
-          <h4>Links</h4>
-          <ul>
-            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-            <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc (soon)</a></li>
-            <li><a href="https://github.com/empijei/garden/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
-            <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
-          </ul>
-        </div>
-        <div class="footer-col">
-          <h4>Modules</h4>
-          <ul>
-            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools" target="_blank" rel="noopener noreferrer"><code>garden/tools</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code></a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code></a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>Apache License 2.0 (<a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>).</span>
-        <span>Local docs: <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code></span>
+      <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+        <span><code>github.com/empijei/garden</code> &middot; Apache 2.0 (<a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>)</span>
+        <span>Docs: <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code></span>
       </div>
     </div>
   </footer>
