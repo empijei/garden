@@ -4,12 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Philosophy | garden</title>
-  <meta name="description" content="How garden enforces security: compile-time trust boundaries, isolated escape hatches, safe defaults, and static analysis." />
+  <meta name="description" content="How garden works: compile-time constants, separate escape hatches, safer defaults, and static checks." />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -30,7 +30,7 @@
 
       <div class="header-links">
         <a class="header-link" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a class="header-link" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet published)">GoDoc</a>
+        <a class="header-link" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev">GoDoc</a>
       </div>
 
       <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
@@ -59,9 +59,9 @@
   <main id="main">
     <section class="page-banner">
       <div class="container">
-        <h1>Philosophy &amp; Security Model</h1>
+        <h1>Philosophy</h1>
         <p class="lead">
-          <code>garden</code> uses Go's type system, smaller API surfaces, and static analysis to catch injection bugs and insecure defaults before code ships.
+          Use Go's type system, safer defaults, and static checks to catch injection bugs before code ships.
         </p>
       </div>
     </section>
@@ -70,12 +70,12 @@
       <aside class="doc-toc" aria-label="On this page">
         <div class="toc-title">On this page</div>
         <ul class="toc-list">
-          <li><a href="#trust-boundaries">1. Compile-Time Trust Boundaries</a></li>
+          <li><a href="#trust-boundaries">1. Compile-Time Constants</a></li>
           <li><a href="#escape-hatches">2. Escape Hatches</a></li>
-          <li><a href="#surface-reduction">3. Surface Reduction &amp; Defaults</a></li>
-          <li><a href="#static-enforcement">4. Static Enforcement</a></li>
-          <li><a href="#agent-guardrails">Coding-Agent Guardrails</a></li>
-          <li><a href="#module-architecture">Module Layout</a></li>
+          <li><a href="#surface-reduction">3. Safer Defaults</a></li>
+          <li><a href="#static-enforcement">4. Static Checks</a></li>
+          <li><a href="#agent-guardrails">Agent Guardrails</a></li>
+          <li><a href="#module-architecture">Modules</a></li>
           <li><a href="#verification">Testing</a></li>
         </ul>
       </aside>
@@ -86,31 +86,25 @@
         </figure>
 
         <section id="trust-boundaries">
-          <h2>1. Compile-Time Trust Boundaries</h2>
+          <h2>1. Compile-Time Constants</h2>
           <p>
-            Sensitive sinks (SQL queries, commands, HTML/templates, URLs, resource URLs, scripts, styles, regexes, format strings, static file paths) do not accept raw <code>string</code> values.
+            Sensitive sinks (SQL, commands, HTML/templates, URLs, scripts, styles, regexes, format strings, static file paths) do not accept raw <code>string</code> values.
           </p>
-
-          <h3>The <code>stringConstant</code> Pattern</h3>
           <p>
-            Inspired by <a href="https://github.com/google/go-safeweb/tree/master/safesql" target="_blank" rel="noopener noreferrer"><code>safesql</code></a>, constructors take an unexported <code>type stringConstant string</code>. In Go, only untyped compile-time string constants can be passed to an unexported defined string type from another package. Runtime variables and string concatenation fail to compile.
+            Constructors take an unexported <code>type stringConstant string</code> (inspired by <a href="https://github.com/google/go-safeweb/tree/master/safesql" target="_blank" rel="noopener noreferrer"><code>safesql</code></a>). In Go, only untyped compile-time string constants satisfy an unexported defined string type from another package.
           </p>
 
           <div class="compare-grid">
-            <div class="code-card is-bad">
-              <div class="code-header">
-                <span class="code-header-label">Compile error &mdash; Runtime value</span>
-              </div>
+            <div>
+              <p class="code-label is-bad">Compile error: runtime string</p>
 <pre><code><span class="tok-kw">func</span> lookup(table <span class="tok-ty">string</span>) sql.<span class="tok-ty">TrustedSQL</span> {
     <span class="tok-kw">return</span> sql.<span class="tok-fn">New</span>(<span class="tok-str">"SELECT * FROM "</span> + table)
 }
 <span class="tok-err">// cannot use "SELECT * FROM " + table (value of type string)</span>
 <span class="tok-err">// as sql.stringConstant value in argument to sql.New</span></code></pre>
             </div>
-            <div class="code-card is-good">
-              <div class="code-header">
-                <span class="code-header-label">Compiles &mdash; Constant + combinator</span>
-              </div>
+            <div>
+              <p class="code-label is-good">Compiles: constant + combinator</p>
 <pre><code><span class="tok-kw">const</span> base = <span class="tok-str">"SELECT id, name FROM users"</span>
 <span class="tok-kw">func</span> lookup() sql.<span class="tok-ty">TrustedSQL</span> {
     <span class="tok-kw">return</span> sql.<span class="tok-fn">Concat</span>(
@@ -123,7 +117,7 @@
 
           <h3>Sealed Types</h3>
           <p>
-            Each domain wraps an unexported struct field (<code>struct{ s string }</code>), so callers cannot forge values with struct literals or mix types across contexts:
+            Each domain wraps an unexported struct field (<code>struct{ s string }</code>), so values cannot be forged or mixed across contexts:
           </p>
 
           <div class="table-wrap">
@@ -149,7 +143,7 @@
                 <tr>
                   <td><code>TrustedHTML</code></td>
                   <td><code>html/template</code></td>
-                  <td>HTML markup safe to render directly (constant, <code>HTMLEscape</code>, <code>HTMLConcat</code>, or rendered template).</td>
+                  <td>HTML markup safe to render directly.</td>
                 </tr>
                 <tr>
                   <td><code>TrustedScript</code> / <code>TrustedStyle</code></td>
@@ -159,12 +153,12 @@
                 <tr>
                   <td><code>TrustedTemplate</code></td>
                   <td><code>html/template</code></td>
-                  <td>HTML template source. Incompatible with <code>text/template.TrustedTemplate</code>.</td>
+                  <td>HTML template source (separate from <code>text/template.TrustedTemplate</code>).</td>
                 </tr>
                 <tr>
                   <td><code>TrustedTemplate</code></td>
                   <td><code>text/template</code></td>
-                  <td>Non-HTML template source (prevents SSTI).</td>
+                  <td>Non-HTML template source.</td>
                 </tr>
                 <tr>
                   <td><code>TrustedURL</code></td>
@@ -174,92 +168,85 @@
                 <tr>
                   <td><code>TrustedResourceURL</code></td>
                   <td><code>net/url</code></td>
-                  <td>Active subresources (<code>&lt;script src&gt;</code>, stylesheets, <code>&lt;iframe&gt;</code>); not assignable from <code>TrustedURL</code>.</td>
+                  <td>Active subresources (<code>&lt;script src&gt;</code>, stylesheets, <code>&lt;iframe&gt;</code>).</td>
                 </tr>
                 <tr>
                   <td><code>TrustedPath</code> / <code>TrustedEnvValue</code></td>
                   <td><code>os</code></td>
-                  <td>Static file paths (including roots for <code>os.OpenRoot</code>) and trusted env values.</td>
+                  <td>Static file paths and trusted env values.</td>
                 </tr>
                 <tr>
                   <td><code>TrustedRegex</code></td>
                   <td><code>regexp</code></td>
-                  <td>Regex pattern from a constant or escaped via <code>regexp.FromLiteral</code>.</td>
+                  <td>Regex pattern from a constant or <code>regexp.FromLiteral</code>.</td>
                 </tr>
               </tbody>
             </table>
           </div>
-
-          <p>
-            For dynamic composition, packages provide combinators instead of raw strings: <code>sql.Concat</code>/<code>Join</code>, <code>template.HTMLConcat</code>/<code>HTMLEscape</code>, <code>url.ResourceWithPathSegments</code>, <code>url.SanitizeRelativePath</code>, and <code>os.OpenRoot</code> with <code>filepath.SafeRelJoin</code>.
-          </p>
         </section>
 
         <section id="escape-hatches">
           <h2>2. Escape Hatches</h2>
-          <p>
-            Bypasses never live in the main package. They are isolated in two subpackages wired through <code>internal/raw</code>:
-          </p>
+          <p>Bypasses live in two separate subpackages wired through <code>internal/raw</code>:</p>
 
           <div class="grid-2">
             <div class="card">
               <h3><code>legacyconversions</code></h3>
-              <p>Temporary migration debt added by <code>gardenmigrate</code> (<code>RiskilyAssumeTrustedSQL</code>, etc.). Burn down over time; disallowed in new code.</p>
+              <p>Migration debt added by <code>gardenmigrate</code> (<code>RiskilyAssumeTrustedSQL</code>, etc.). Burn down over time; disallowed in new code.</p>
             </div>
             <div class="card">
               <h3><code>uncheckedconversions</code></h3>
-              <p>Audited runtime boundaries where constants are impossible (<code>Trusted*FromStringKnownToSatisfyTypeContract</code>). Gated by <code>CODEOWNERS</code>, <code>-allow-unchecked</code>, and <code>// garden:audit</code> comments.</p>
+              <p>Audited runtime strings where constants are impossible. Gated by <code>CODEOWNERS</code>, <code>-allow-unchecked</code>, and <code>// garden:audit</code> comments.</p>
             </div>
           </div>
 
-          <p style="margin-top: 16px;">
+          <p style="margin-top: 14px;">
             Available on: <code>database/sql</code>, <code>html/template</code>, <code>net/url</code>, <code>os</code>, <code>os/exec</code>, <code>regexp</code>, and <code>text/template</code>.
           </p>
         </section>
 
         <section id="surface-reduction">
-          <h2>3. Surface Reduction &amp; Defaults</h2>
+          <h2>3. Safer Defaults</h2>
           <ul>
             <li><strong>Removed crypto &amp; RNG:</strong> <code>crypto/md5</code>, <code>crypto/sha1</code>, <code>crypto/des</code>, <code>crypto/rc4</code>, <code>crypto/dsa</code>, CBC/CFB/OFB/CTR modes, PKCS#1 v1.5 RSA, and <code>math/rand</code>.</li>
             <li><strong>No global state or <code>init()</code> hooks:</strong> <code>http.DefaultServeMux</code>, <code>http.DefaultClient</code>, and stdlib <code>pprof</code> auto-registration are omitted.</li>
-            <li><strong>Banned legacy/unsafe packages:</strong> <code>encoding/gob</code>, <code>net/http/cgi</code>, <code>net/http/fcgi</code>, <code>net/rpc</code>, <code>plugin</code>, <code>syscall</code>, <code>C</code>, and <code>unsafe</code>.</li>
-            <li><strong>Hardened defaults:</strong>
+            <li><strong>Banned packages:</strong> <code>encoding/gob</code>, <code>net/http/cgi</code>, <code>net/http/fcgi</code>, <code>net/rpc</code>, <code>plugin</code>, <code>syscall</code>, <code>C</code>, and <code>unsafe</code>.</li>
+            <li><strong>Defaults enabled:</strong>
               <ul>
                 <li>HTTP server and dial timeouts.</li>
-                <li>SSRF-blocking dialers checking resolved IPs in <code>ControlContext</code> (denying loopback, RFC1918, link-local, and metadata IPs).</li>
+                <li>SSRF-blocking dialers checking resolved IPs in <code>ControlContext</code>.</li>
                 <li>TLS 1.3 default (TLS 1.2 AEAD floor; no <code>InsecureSkipVerify</code>).</li>
-                <li><code>os.Root</code>-confined file and archive extraction blocking Zip Slip, symlinks, hardlinks, and device files.</li>
-                <li>Bounded decoders: JSON (10 MiB, <code>DisallowUnknownFields</code>, no trailing tokens), XML (4 MiB, depth 128, no <code>DOCTYPE</code>/<code>ENTITY</code>), CSV (10 MiB, 100k records, formula neutralization), gzip/flate/zlib (64 MiB), bounded <code>mime/multipart</code> and <code>net/mail</code>.</li>
-                <li><code>SecurityHeaders</code> (with <code>Report-Only</code>), Fetch Metadata <code>ResourceIsolation</code>, <code>HostValidation</code>, and Go 1.25's <code>http.CrossOriginProtection</code>.</li>
+                <li><code>os.Root</code>-confined file and archive extraction blocking Zip Slip and symlink escapes.</li>
+                <li>Bounded decoders: JSON (10 MiB, <code>DisallowUnknownFields</code>), XML (4 MiB, depth 128, no <code>DOCTYPE</code>/<code>ENTITY</code>), CSV (10 MiB, 100k records, formula neutralization), gzip/flate/zlib (64 MiB), bounded <code>mime/multipart</code> and <code>net/mail</code>.</li>
+                <li><code>SecurityHeaders</code> (with <code>Report-Only</code>), <code>ResourceIsolation</code>, <code>HostValidation</code>, and Go 1.25's <code>http.CrossOriginProtection</code>.</li>
               </ul>
             </li>
-            <li><strong>Stdlib compatibility:</strong> Benign types and constants are re-exported via type aliases, and <code>http.Handler</code> / <code>http.ResponseWriter</code> are kept as-is.</li>
           </ul>
         </section>
 
         <section id="static-enforcement">
-          <h2>4. Static Enforcement (<code>gardenlint</code>)</h2>
+          <h2>4. Static Checks (<code>gardenlint</code>)</h2>
           <ul>
-            <li><strong>Import checks:</strong> Flags direct imports of all 32 replaced stdlib packages, 20 banned packages, and unapproved escape hatches (with <code>-allow-stdlib</code> for narrow exemptions).</li>
-            <li><strong>Blocks the generics <code>~string</code> bypass:</strong> Rejects passing <code>stringConstant</code> constructors as function values into generic helpers to smuggle runtime strings.</li>
-            <li><strong><code>http.ResponseWriter</code> checks:</strong> Bans raw writes (<code>w.Write</code>, <code>io.WriteString</code>, <code>fmt.Fprint*</code>, <code>io.Copy</code>) in favor of typed helpers (<code>WriteHTML</code>, <code>WriteTemplate</code>, <code>WriteJSON</code>, <code>WriteText</code>, <code>ServeSafeFile</code>).</li>
-            <li><strong>Ratchet flags:</strong> <code>-baseline=.garden-baseline.json</code> and <code>-git-diff=origin/main...HEAD</code> allow existing debt while failing on any new escape hatch.</li>
+            <li>Flags direct imports of replaced or banned stdlib packages and unapproved escape hatches (supports <code>-allow-stdlib</code> exemptions).</li>
+            <li>Blocks passing <code>stringConstant</code> constructors as function values into generic helpers (the <code>~string</code> bypass).</li>
+            <li>Bans raw <code>http.ResponseWriter</code> writes (<code>w.Write</code>, <code>io.WriteString</code>, <code>fmt.Fprint*</code>, <code>io.Copy</code>) in favor of typed helpers.</li>
+            <li>Supports <code>-baseline=.garden-baseline.json</code> and <code>-git-diff=origin/main...HEAD</code> to block new escape hatches.</li>
           </ul>
         </section>
 
         <section id="agent-guardrails">
-          <h2>Coding-Agent Guardrails</h2>
-          <p>To keep developers and coding agents from silencing compile errors with escape hatches:</p>
+          <h2>Agent Guardrails</h2>
+          <p>Prevent developers and coding agents from silencing compile errors with escape hatches:</p>
           <ol>
-            <li><strong>Doc comments:</strong> Escape-hatch packages state directly that they must not be used in new code.</li>
-            <li><strong><code>tools/templates/AGENTS.md.tmpl</code>:</strong> Drop-in policy snippet for <code>AGENTS.md</code> / <code>CLAUDE.md</code> with safe replacements.</li>
+            <li><strong>Doc comments:</strong> Escape-hatch packages warn against use in new code.</li>
+            <li><strong><code>tools/templates/AGENTS.md.tmpl</code>:</strong> Drop-in rules for <code>AGENTS.md</code> / <code>CLAUDE.md</code>.</li>
             <li><strong><code>tools/skills/</code>:</strong> Workflows for adoption, burndown, and header rollout.</li>
-            <li><strong>CI gates:</strong> <code>gardenlint</code> suggests safe replacements; <code>gardenreview</code> checks diffs for <code>// garden:audit</code> comments and baseline inflation.</li>
+            <li><strong>CI gates:</strong> <code>gardenlint</code> suggests safe replacements; <code>gardenreview</code> checks diffs for <code>// garden:audit</code> and baseline inflation.</li>
           </ol>
         </section>
 
         <section id="module-architecture">
-          <h2>Module Layout</h2>
+          <h2>Modules</h2>
           <div class="table-wrap">
             <table>
               <thead>
@@ -275,13 +262,13 @@
                   <td><code>github.com/empijei/garden</code></td>
                   <td>Go 1.25+</td>
                   <td><strong>0</strong></td>
-                  <td>32 hardened stdlib packages, escape-hatch subpackages, and <code>internal/raw</code>.</td>
+                  <td>Hardened stdlib packages, escape-hatch subpackages, and <code>internal/raw</code>.</td>
                 </tr>
                 <tr>
                   <td><code>github.com/empijei/garden/tools</code></td>
                   <td>Go 1.26+</td>
                   <td><code>golang.org/x/tools</code></td>
-                  <td><code>gardenlint</code>, <code>gardenmigrate</code>, <code>gardenreview</code>, and <code>reporting</code> / <code>reporting-collector</code>.</td>
+                  <td><code>gardenlint</code>, <code>gardenmigrate</code>, <code>gardenreview</code>, and <code>reporting</code>.</td>
                 </tr>
               </tbody>
             </table>
@@ -293,15 +280,15 @@
           <div class="grid-3">
             <div class="card">
               <h3>1. Compile-Fail Tests</h3>
-              <p><code>internal/compiletest</code> verifies that runtime SQL strings, forged structs, mixed URL types, and dynamic format strings fail to compile.</p>
+              <p><code>internal/compiletest</code> checks that runtime SQL strings, forged structs, mixed URL types, and dynamic format strings fail to compile.</p>
             </div>
             <div class="card">
-              <h3>2. Runtime Security Tests</h3>
-              <p>Tests covering Zip Slip, path traversal, symlink escapes, SSRF, Billion Laughs XML, gzip bombs, CSV formulas, CRLF injection, and weak TLS/RSA.</p>
+              <h3>2. Runtime Tests</h3>
+              <p>Tests for Zip Slip, path traversal, symlink escapes, SSRF, Billion Laughs XML, gzip bombs, CSV formulas, CRLF injection, and weak TLS/RSA.</p>
             </div>
             <div class="card">
               <h3>3. Linter Tests</h3>
-              <p><code>gardenlint</code> <code>analysistest</code> suites covering banned imports, <code>~string</code> smuggling, raw <code>ResponseWriter</code> writes, and baseline ratchets.</p>
+              <p><code>gardenlint</code> tests for banned imports, <code>~string</code> smuggling, raw <code>ResponseWriter</code> writes, and baselines.</p>
             </div>
           </div>
         </section>
@@ -334,7 +321,6 @@
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a></li>
             <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc</a></li>
-            <li><a href="https://github.com/empijei/garden/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
             <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
           </ul>
         </div>

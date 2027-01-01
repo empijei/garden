@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>garden - Hardened, Zero-Dependency Go Standard Library Replacement</title>
+  <title>garden - Hardened Go Standard Library Replacement</title>
   <meta name="description" content="garden (github.com/empijei/garden) is a hardened, zero-dependency replacement for the Go standard library." />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -30,7 +30,7 @@
 
       <div class="header-links">
         <a class="header-link" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a class="header-link" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet published)">GoDoc</a>
+        <a class="header-link" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev">GoDoc</a>
       </div>
 
       <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
@@ -61,38 +61,18 @@
       <div class="container">
         <div class="hero-grid">
           <div class="hero-copy">
-            <span class="meta-label">Go 1.25+ &middot; Zero Core Dependencies</span>
             <h1>garden</h1>
             <p class="hero-subtitle">A hardened, zero-dependency replacement for the Go standard library.</p>
-            <p class="hero-pun"><code>github.com/empijei/garden</code> mirrors the Go stdlib tree, replaces injection-prone sinks with compile-time sealed types, and ships a linter to enforce them.</p>
+            <p class="hero-pun">Mirrors the Go stdlib layout, enforces compile-time safe types on injection sinks, and includes a linter to keep unsafe APIs out.</p>
             <div class="btn-row">
-              <a class="btn btn-primary" href="adoption.html">Adopt in Your Repo</a>
-              <a class="btn btn-secondary" href="usage.html">Usage Guide</a>
+              <a class="btn btn-primary" href="adoption.html">Get Started</a>
+              <a class="btn btn-secondary" href="usage.html">Examples</a>
             </div>
           </div>
 
           <figure class="hero-media">
             <img src="assets/garden-hero.jpg" alt="Go gophers tending a garden behind a white picket fence" width="1408" height="768" />
           </figure>
-        </div>
-
-        <div class="stat-strip" role="list" aria-label="Project summary">
-          <div class="stat-card" role="listitem">
-            <span class="stat-value">32</span>
-            <span class="stat-label">Hardened stdlib packages</span>
-          </div>
-          <div class="stat-card" role="listitem">
-            <span class="stat-value">20</span>
-            <span class="stat-label">Banned stdlib packages</span>
-          </div>
-          <div class="stat-card" role="listitem">
-            <span class="stat-value">0</span>
-            <span class="stat-label">External core deps</span>
-          </div>
-          <div class="stat-card" role="listitem">
-            <span class="stat-value">Go 1.25+</span>
-            <span class="stat-label">Core library target</span>
-          </div>
         </div>
       </div>
     </section>
@@ -101,36 +81,29 @@
       <div class="container">
         <div class="section-heading">
           <h2>Catch injection bugs at compile time</h2>
-          <p>Unsafe string concatenation, raw HTTP writes, and unconfined file paths fail to compile or fail <code>gardenlint</code> in CI.</p>
+          <p>Dynamic SQL strings, raw HTTP writes, and untrusted file paths fail to compile or fail <code>gardenlint</code>.</p>
         </div>
 
         <div data-tabs>
           <div class="tab-bar" role="tablist" aria-label="Safety comparison examples">
             <button class="tab-btn" type="button" role="tab" id="tab-sql" aria-controls="panel-sql" aria-selected="true">SQL Injection</button>
-            <button class="tab-btn" type="button" role="tab" id="tab-http" aria-controls="panel-http" aria-selected="false">HTTP Responses &amp; XSS</button>
+            <button class="tab-btn" type="button" role="tab" id="tab-http" aria-controls="panel-http" aria-selected="false">HTTP &amp; XSS</button>
             <button class="tab-btn" type="button" role="tab" id="tab-fs" aria-controls="panel-fs" aria-selected="false">Path Traversal</button>
           </div>
 
           <div id="panel-sql" role="tabpanel" aria-labelledby="tab-sql">
             <div class="compare-grid">
-              <div class="code-card is-bad">
-                <div class="code-header">
-                  <span class="code-header-label">Fails to compile &mdash; Dynamic SQL string</span>
-                </div>
-<pre><code><span class="tok-cm">// Runtime strings do not satisfy unexported stringConstant.</span>
-query := <span class="tok-str">"SELECT id FROM users WHERE email = '"</span> + email + <span class="tok-str">"'"</span>
+              <div>
+                <p class="code-label is-bad">Fails to compile: dynamic SQL string</p>
+<pre><code>query := <span class="tok-str">"SELECT id FROM users WHERE email = '"</span> + email + <span class="tok-str">"'"</span>
 db.QueryRowContext(ctx, sql.<span class="tok-fn">New</span>(query))
 <span class="tok-err">// cannot use query (variable of type string) as stringConstant</span></code></pre>
               </div>
-              <div class="code-card is-good">
-                <div class="code-header">
-                  <span class="code-header-label">Compiles &mdash; Parameterized constant</span>
-                </div>
-<pre><code><span class="tok-cm">// Untyped string constants satisfy stringConstant.</span>
-q := sql.<span class="tok-fn">New</span>(<span class="tok-str">"SELECT id FROM users WHERE email = ?"</span>)
+              <div>
+                <p class="code-label is-good">Compiles: parameterized constant</p>
+<pre><code>q := sql.<span class="tok-fn">New</span>(<span class="tok-str">"SELECT id FROM users WHERE email = ?"</span>)
 row := db.<span class="tok-fn">QueryRowContext</span>(ctx, q, email)
 
-<span class="tok-cm">// Build dynamic clauses from trusted fragments only.</span>
 where := sql.<span class="tok-fn">Join</span>([]sql.<span class="tok-ty">TrustedSQL</span>{
     sql.<span class="tok-fn">New</span>(<span class="tok-str">"active = 1"</span>),
     sql.<span class="tok-fn">New</span>(<span class="tok-str">"role = ?"</span>),
@@ -141,19 +114,15 @@ where := sql.<span class="tok-fn">Join</span>([]sql.<span class="tok-ty">Trusted
 
           <div id="panel-http" role="tabpanel" aria-labelledby="tab-http" class="is-hidden">
             <div class="compare-grid">
-              <div class="code-card is-bad">
-                <div class="code-header">
-                  <span class="code-header-label">Flagged by gardenlint &mdash; Raw ResponseWriter write</span>
-                </div>
+              <div>
+                <p class="code-label is-bad">Flagged by gardenlint: raw ResponseWriter write</p>
 <pre><code><span class="tok-kw">func</span> handler(w http.<span class="tok-ty">ResponseWriter</span>, r *http.<span class="tok-ty">Request</span>) {
     fmt.<span class="tok-fn">Fprintf</span>(w, <span class="tok-str">"&lt;h1&gt;Hello %s&lt;/h1&gt;"</span>, r.URL.Query().<span class="tok-fn">Get</span>(<span class="tok-str">"name"</span>))
     <span class="tok-err">// banned: raw write to http.ResponseWriter</span>
 }</code></pre>
               </div>
-              <div class="code-card is-good">
-                <div class="code-header">
-                  <span class="code-header-label">Safe &mdash; Typed response helper</span>
-                </div>
+              <div>
+                <p class="code-label is-good">Safe: typed response helper</p>
 <pre><code><span class="tok-kw">func</span> handler(w http.<span class="tok-ty">ResponseWriter</span>, r *http.<span class="tok-ty">Request</span>) {
     data := <span class="tok-kw">struct</span>{ Name <span class="tok-ty">string</span> }{Name: r.URL.Query().<span class="tok-fn">Get</span>(<span class="tok-str">"name"</span>)}
     _ = http.<span class="tok-fn">WriteTemplate</span>(w, http.StatusOK, pageTmpl, data)
@@ -164,18 +133,14 @@ where := sql.<span class="tok-fn">Join</span>([]sql.<span class="tok-ty">Trusted
 
           <div id="panel-fs" role="tabpanel" aria-labelledby="tab-fs" class="is-hidden">
             <div class="compare-grid">
-              <div class="code-card is-bad">
-                <div class="code-header">
-                  <span class="code-header-label">Fails to compile &mdash; Untrusted path string</span>
-                </div>
+              <div>
+                <p class="code-label is-bad">Fails to compile: untrusted path string</p>
 <pre><code>name := r.URL.Query().<span class="tok-fn">Get</span>(<span class="tok-str">"file"</span>)
 data, err := os.<span class="tok-fn">ReadFile</span>(name)
 <span class="tok-err">// cannot use name (variable of type string) as os.TrustedPath</span></code></pre>
               </div>
-              <div class="code-card is-good">
-                <div class="code-header">
-                  <span class="code-header-label">Safe &mdash; os.Root confinement</span>
-                </div>
+              <div>
+                <p class="code-label is-good">Safe: os.Root confinement</p>
 <pre><code>root, err := os.<span class="tok-fn">OpenRoot</span>(os.<span class="tok-fn">PathFromConstant</span>(<span class="tok-str">"/srv/uploads"</span>))
 <span class="tok-kw">defer</span> root.<span class="tok-fn">Close</span>()
 
@@ -193,8 +158,8 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
         <div class="section-split">
           <div class="section-heading">
             <h2>Core design</h2>
-            <p>Every package follows four rules inspired by <code>safesql</code>.</p>
-            <p style="margin-top: 12px;"><a href="philosophy.html">Read philosophy &rarr;</a></p>
+            <p>Four rules inspired by <code>safesql</code>.</p>
+            <p style="margin-top: 10px;"><a href="philosophy.html">Philosophy &rarr;</a></p>
           </div>
           <figure class="story-figure">
             <img src="assets/garden-fence.jpg" alt="Go gopher holding a seed packet inside a padlocked garden fence" width="1408" height="768" />
@@ -203,26 +168,26 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
 
         <div class="grid-4">
           <article class="card">
-            <h3>1. Compile-Time Boundaries</h3>
-            <p>Sensitive sinks accept only unexported <code>stringConstant</code> literals and sealed types (<code>TrustedSQL</code>, <code>TrustedHTML</code>, <code>TrustedURL</code>, <code>TrustedResourceURL</code>, <code>TrustedPath</code>, <code>TrustedCommand</code>, <code>TrustedRegex</code>).</p>
+            <h3>1. Compile-Time Constants</h3>
+            <p>Sensitive sinks require compile-time string constants and sealed types (<code>TrustedSQL</code>, <code>TrustedHTML</code>, <code>TrustedURL</code>, <code>TrustedPath</code>, <code>TrustedCommand</code>, <code>TrustedRegex</code>).</p>
             <a class="card-footer-link" href="philosophy.html#trust-boundaries">Details &rarr;</a>
           </article>
 
           <article class="card">
-            <h3>2. Isolated Escape Hatches</h3>
-            <p>Migration debt goes in <code>legacyconversions</code>; audited runtime boundaries go in <code>uncheckedconversions</code>. Both stay out of main packages.</p>
+            <h3>2. Separate Escape Hatches</h3>
+            <p>Migration debt goes in <code>legacyconversions</code>; audited runtime strings go in <code>uncheckedconversions</code>.</p>
             <a class="card-footer-link" href="philosophy.html#escape-hatches">Details &rarr;</a>
           </article>
 
           <article class="card">
             <h3>3. Safer Defaults</h3>
-            <p>Broken crypto, <code>DefaultServeMux</code>, <code>DefaultClient</code>, <code>pprof</code> <code>init()</code> hooks, and <code>encoding/gob</code> are omitted. Timeouts, SSRF blocking, TLS 1.3, <code>os.Root</code>, and <code>SecurityHeaders</code> are on by default.</p>
+            <p>Drops broken crypto, <code>DefaultServeMux</code>, <code>DefaultClient</code>, and <code>encoding/gob</code>. Adds timeouts, SSRF blocking, TLS 1.3, <code>os.Root</code>, and <code>SecurityHeaders</code>.</p>
             <a class="card-footer-link" href="philosophy.html#surface-reduction">Details &rarr;</a>
           </article>
 
           <article class="card">
-            <h3>4. Static Enforcement</h3>
-            <p><code>gardenlint</code> bans unhardened stdlib imports, stops Go generics <code>~string</code> smuggling, forbids raw <code>http.ResponseWriter</code> writes, and enforces baseline ratchets.</p>
+            <h3>4. Static Checks</h3>
+            <p><code>gardenlint</code> bans unsafe stdlib imports, blocks <code>~string</code> generic smuggling, and forbids raw <code>http.ResponseWriter</code> writes.</p>
             <a class="card-footer-link" href="philosophy.html#static-enforcement">Details &rarr;</a>
           </article>
         </div>
@@ -234,27 +199,17 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
         <div class="grid-2" style="align-items: center; gap: 32px;">
           <div>
             <h2 style="margin-top: 0; border-bottom: none; padding-bottom: 0;">Zero dependencies</h2>
-            <p><code>github.com/empijei/garden</code> wraps the Go 1.25+ standard library directly. CLI tools and the report collector live in a separate <code>tools/go.mod</code> module.</p>
-            <p><a href="usage.html">See usage examples &rarr;</a></p>
+            <p><code>github.com/empijei/garden</code> wraps the Go 1.25+ stdlib directly. CLI tools live in a separate <code>tools/</code> module.</p>
+            <p><a href="usage.html">Usage examples &rarr;</a></p>
           </div>
           <div>
-            <div class="code-card" style="margin: 0;">
-              <div class="code-header">
-                <span class="code-header-label">Install (Go 1.25+)</span>
-              </div>
 <pre><code>go get github.com/empijei/garden</code></pre>
-            </div>
-            <div class="code-card" style="margin-top: 12px; margin-bottom: 0;">
-              <div class="code-header">
-                <span class="code-header-label">Swap imports</span>
-              </div>
 <pre><code><span class="tok-kw">import</span> (
     <span class="tok-str">"github.com/empijei/garden/database/sql"</span>
     <span class="tok-str">"github.com/empijei/garden/html/template"</span>
     <span class="tok-str">"github.com/empijei/garden/net/http"</span>
     <span class="tok-str">"github.com/empijei/garden/os"</span>
 )</code></pre>
-            </div>
           </div>
         </div>
       </div>
@@ -268,8 +223,8 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
           </figure>
           <div class="section-heading">
             <h2>Incremental adoption</h2>
-            <p>Use <code>gardenmigrate</code>, <code>gardenlint</code>, and <code>gardenreview</code> to compile on day 1, block regressions in CI, and clean up legacy sites one package at a time.</p>
-            <p style="margin-top: 12px;"><a href="adoption.html">Adoption guide &amp; CLI reference &rarr;</a></p>
+            <p>Compile on day 1, block regressions in CI, and clean up legacy sites over time.</p>
+            <p style="margin-top: 10px;"><a href="adoption.html">Adoption guide &rarr;</a></p>
           </div>
         </div>
 
@@ -277,22 +232,22 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
           <div class="ratchet-step">
             <span class="meta-label">Step 1</span>
             <h3>Rewrite</h3>
-            <p><code>gardenmigrate rewrite -write .</code> swaps imports, wraps constants safely, and puts dynamic sites in <code>legacyconversions</code>.</p>
+            <p><code>gardenmigrate rewrite -write .</code> swaps imports and wraps dynamic sites in <code>legacyconversions</code>.</p>
           </div>
           <div class="ratchet-step">
             <span class="meta-label">Step 2</span>
             <h3>Baseline</h3>
-            <p>Run <code>go test -race ./...</code> and save existing sites to <code>.garden-baseline.json</code> with <code>gardenmigrate burndown</code>.</p>
+            <p>Run <code>go test -race ./...</code> and save existing sites to <code>.garden-baseline.json</code>.</p>
           </div>
           <div class="ratchet-step">
             <span class="meta-label">Step 3</span>
             <h3>CI Gates</h3>
-            <p>Enable <code>gardenlint -baseline</code>, <code>gardenreview</code>, and <code>CODEOWNERS</code> to reject new escape hatches.</p>
+            <p>Enable <code>gardenlint -baseline</code>, <code>gardenreview</code>, and <code>CODEOWNERS</code>.</p>
           </div>
           <div class="ratchet-step">
             <span class="meta-label">Step 4</span>
             <h3>Burn Down</h3>
-            <p>Refactor one package per PR until <code>legacy_count</code> reaches <code>0</code> and remove the baseline file.</p>
+            <p>Refactor one package per PR until <code>legacy_count</code> hits <code>0</code>.</p>
           </div>
         </div>
       </div>
@@ -302,33 +257,33 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
       <div class="container">
         <div class="section-heading">
           <h2>Packages</h2>
-          <p>32 hardened standard library packages across four tiers. Browse the full list on <a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a> or inspect locally with <code>go doc</code>.</p>
+          <p>Browse all packages on <a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a> or inspect locally with <code>go doc</code>.</p>
         </div>
 
         <div class="grid-2">
           <div class="card">
-            <span class="meta-label">Tier 1 &middot; 8 packages</span>
+            <span class="meta-label">Tier 1</span>
             <h3>Injection &amp; Execution</h3>
             <p><code>database/sql</code>, <code>os/exec</code>, <code>net/http</code>, <code>net/http/httputil</code>, <code>net/http/pprof</code>, <code>html</code>, <code>html/template</code>, <code>text/template</code></p>
             <p style="font-size: 0.9rem; color: var(--ink-muted);">SQLi, command/env injection, XSS, SSTI, CSRF, SSRF, open redirects, Slowloris, clickjacking, exposed pprof.</p>
           </div>
 
           <div class="card">
-            <span class="meta-label">Tier 2 &middot; 5 packages</span>
+            <span class="meta-label">Tier 2</span>
             <h3>Crypto, TLS &amp; Random</h3>
             <p><code>crypto/tls</code>, <code>crypto/cipher</code>, <code>crypto/rsa</code>, <code>crypto/x509</code>, <code>crypto/rand</code></p>
-            <p style="font-size: 0.9rem; color: var(--ink-muted);">TLS 1.3 default (1.2 AEAD floor), no <code>InsecureSkipVerify</code>, AEAD-only ciphers with random nonces, RSA-2048+ OAEP/PSS, strong X.509 checks.</p>
+            <p style="font-size: 0.9rem; color: var(--ink-muted);">TLS 1.3 default (1.2 AEAD floor), no <code>InsecureSkipVerify</code>, AEAD-only ciphers, RSA-2048+ OAEP/PSS, strong X.509 checks.</p>
           </div>
 
           <div class="card">
-            <span class="meta-label">Tier 3 &middot; 11 packages</span>
+            <span class="meta-label">Tier 3</span>
             <h3>Files, Archives &amp; Encoding</h3>
             <p><code>os</code>, <code>path/filepath</code>, <code>archive/zip</code>, <code>archive/tar</code>, <code>compress/gzip</code>, <code>compress/flate</code>, <code>compress/zlib</code>, <code>encoding/json</code>, <code>encoding/xml</code>, <code>encoding/csv</code>, <code>mime/multipart</code></p>
             <p style="font-size: 0.9rem; color: var(--ink-muted);"><code>os.Root</code> confinement, Zip Slip checks, 64 MiB decompression caps, bounded JSON/XML/CSV/multipart parsing, CSV formula neutralization.</p>
           </div>
 
           <div class="card">
-            <span class="meta-label">Tier 4 &middot; 8 packages</span>
+            <span class="meta-label">Tier 4</span>
             <h3>Net, Parsing, Flags &amp; Logging</h3>
             <p><code>net</code>, <code>net/url</code>, <code>net/mail</code>, <code>net/smtp</code>, <code>regexp</code>, <code>fmt</code>, <code>flag</code>, <code>log/slog</code></p>
             <p style="font-size: 0.9rem; color: var(--ink-muted);">SSRF-blocking dialers, scheme-allowlisted URLs, CRLF-safe mail/TLS SMTP, constant regex &amp; format strings, validated flags, log sanitization, <code>Secret[T]</code>.</p>
@@ -363,7 +318,6 @@ data, err := root.<span class="tok-fn">ReadFileLimit</span>(rel, <span class="to
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub</a></li>
             <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc</a></li>
-            <li><a href="https://github.com/empijei/garden/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
             <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
           </ul>
         </div>

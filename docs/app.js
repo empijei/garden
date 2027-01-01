@@ -19,62 +19,7 @@
     });
   }
 
-  // 2. Copy-to-clipboard buttons for code cards
-  function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve, reject) {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.left = "-9999px";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-        resolve();
-      } catch (err) {
-        reject(err);
-      } finally {
-        document.body.removeChild(ta);
-      }
-    });
-  }
-
-  document.querySelectorAll(".code-card").forEach(function (card) {
-    var codeEl = card.querySelector("pre code");
-    var header = card.querySelector(".code-header");
-    if (!codeEl || !header || header.querySelector(".copy-btn")) return;
-
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "copy-btn";
-    btn.textContent = "Copy";
-    btn.setAttribute("aria-label", "Copy code snippet");
-
-    btn.addEventListener("click", function () {
-      copyText(codeEl.textContent.replace(/\n$/, ""))
-        .then(function () {
-          btn.textContent = "Copied";
-          btn.classList.add("is-copied");
-          setTimeout(function () {
-            btn.textContent = "Copy";
-            btn.classList.remove("is-copied");
-          }, 1600);
-        })
-        .catch(function () {
-          btn.textContent = "Failed";
-          setTimeout(function () {
-            btn.textContent = "Copy";
-          }, 1600);
-        });
-    });
-
-    header.appendChild(btn);
-  });
-
-  // 3. Active TOC scrollspy
+  // 2. Active TOC scrollspy
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc-list a[href^='#']"));
   if (tocLinks.length > 0 && "IntersectionObserver" in window) {
     var sections = [];
@@ -107,7 +52,7 @@
     setActive(sections[0].id);
   }
 
-  // 4. Tab switchers
+  // 3. Tab switchers
   document.querySelectorAll("[data-tabs]").forEach(function (container) {
     var buttons = Array.prototype.slice.call(container.querySelectorAll("[role='tab']"));
     var panels = Array.prototype.slice.call(container.querySelectorAll("[role='tabpanel']"));
