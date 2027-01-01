@@ -23,7 +23,7 @@ Every enforcement mechanism for escape-hatch governance adheres to four invarian
 
 4. **Explicit LLM & Coding-Agent Guardrails**
    - Coding agents naturally reach for `legacyconversions` or `uncheckedconversions` to make a compile error go away quickly.
-   - Every surface an LLM reads—repository instruction files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot instructions), `garden` package doc comments, agent skills (`skills/`), and `gardenlint` diagnostic output—must explicitly forbid adding new `legacyconversions` or `uncheckedconversions` after initial adoption and direct the agent to refactor to safe `garden` idioms instead.
+   - Every surface an LLM reads—repository instruction files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, Copilot instructions), `garden` package doc comments, agent skills (`tools/skills/`), and `gardenlint` diagnostic output—must explicitly forbid adding new `legacyconversions` or `uncheckedconversions` after initial adoption and direct the agent to refactor to safe `garden` idioms instead.
 
 ---
 
@@ -31,15 +31,17 @@ Every enforcement mechanism for escape-hatch governance adheres to four invarian
 
 ```text
 garden/
-├── cmd/
-│   ├── gardenlint/              # Baseline/ratchet mode + diff-aware warnings for new conversions
-│   └── gardenreview/            # PR/diff analyzer & reviewer bot (inline flags, SARIF, audit checks)
-├── skills/
-│   ├── garden-adopt/            # Generates initial baseline + installs LLM instruction guardrails
-│   └── garden-burndown/         # Shrinks baseline as legacyconversions are removed
-└── docs/ / templates/
-    ├── AGENTS.md.tmpl           # Drop-in LLM policy snippet forbidding post-adoption escape hatches
-    └── github-workflow.yml.tmpl # CI & PR reviewer annotation workflow
+├── tools/
+│   ├── go.mod               # Separate tooling module (golang.org/x/tools)
+│   ├── gardenlint/          # Baseline/ratchet mode + diff-aware warnings for new conversions
+│   ├── gardenreview/        # PR/diff analyzer & reviewer bot (inline flags, SARIF, audit checks)
+│   ├── skills/
+│   │   ├── garden-adopt/        # Generates initial baseline + installs LLM instruction guardrails
+│   │   └── garden-burndown/     # Shrinks baseline as legacyconversions are removed
+│   └── templates/
+│       ├── AGENTS.md.tmpl       # Drop-in LLM policy snippet forbidding post-adoption escape hatches
+│       └── github-workflow.yml.tmpl # CI & PR reviewer annotation workflow
+└── docs/
 ```
 
 ---
@@ -55,7 +57,7 @@ garden/
 
 ## 4. Phased Execution Plan (Dependency-Ordered)
 
-### Phase 1 — Linter Ratchet & Diff-Aware Warnings (`cmd/gardenlint`)
+### Phase 1 — Linter Ratchet & Diff-Aware Warnings (`tools/gardenlint`)
 1. **Escape-Hatch Analyzer Enhancement:**
    - Detect all imports and call sites of `*/legacyconversions` and `*/uncheckedconversions` (including aliased imports and indirect helper wrappers).
    - Emit rich diagnostics tailored for both humans and LLMs explaining *why* the conversion is flagged and which safe `garden` constructor or combinator to use instead.
@@ -64,7 +66,7 @@ garden/
    - Any call site absent from the baseline triggers a linter warning/error; removing a baselined site prompts shrinking the baseline.
    - Support a `--diff` / git-range mode so CI can immediately flag newly introduced conversions even in repositories without a baseline file.
 
-### Phase 2 — Reviewer Tooling (`cmd/gardenreview` & CI Integrations)
+### Phase 2 — Reviewer Tooling (`tools/gardenreview` & CI Integrations)
 1. **PR & Diff Flagging:**
    - Emit SARIF and GitHub/GitLab inline review annotations on every PR line that introduces a new `legacyconversions` or `uncheckedconversions` call or import.
    - Post a concise PR summary showing net escape-hatch delta (`legacyconversions: +0 / -4`, `uncheckedconversions: +1`) so reviewers see regressions at a glance.
@@ -77,7 +79,7 @@ garden/
    - Add prominent, machine-readable warnings in Go doc comments on every `legacyconversions` and `uncheckedconversions` package and function stating that they must never be used in new code or to silence compiler errors after initial adoption.
 2. **Repository Agent Instructions (`AGENTS.md` / `CLAUDE.md` / Skills):**
    - Ship a drop-in instruction snippet installed automatically by `garden-adopt` that explicitly forbids coding agents from adding `legacyconversions` or `uncheckedconversions` post-adoption.
-   - Update `skills/garden-adopt` and `skills/garden-burndown` so agents:
+   - Update `tools/skills/garden-adopt` and `tools/skills/garden-burndown` so agents:
      - Only use `legacyconversions` during the mechanical initial adoption pass via `gardenmigrate`.
      - Never reach for `legacyconversions` or `uncheckedconversions` during feature work, bug fixes, or burndown; if a safe-by-construction refactor appears blocked, the agent must surface the blocker to a human instead of inserting a bypass.
 3. **Self-Correcting Linter Feedback Loop:**

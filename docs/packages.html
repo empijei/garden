@@ -70,7 +70,7 @@
         <span class="eyebrow">Package &amp; Policy Reference</span>
         <h1>All 32 Hardened Packages &amp; 20 Banned Imports</h1>
         <p class="lead">
-          Complete matrix mirroring <code>ReplacedStdlib</code> and <code>BannedStdlib</code> in <code>cmd/gardenlint</code>, plus companion tooling and reporting modules.
+          Complete matrix mirroring <code>ReplacedStdlib</code> and <code>BannedStdlib</code> in <code>tools/gardenlint</code>, plus companion tooling and reporting modules.
         </p>
       </div>
     </section>
@@ -546,57 +546,57 @@
               </thead>
               <tbody>
                 <tr>
-                  <td><code>cmd/gardenlint</code></td>
+                  <td><code>tools/gardenlint</code></td>
                   <td><span class="badge badge-module">garden/cmd</span></td>
                   <td><code>go/analysis</code> linter policing imports, <code>~string</code> generic smuggling, raw <code>ResponseWriter</code> writes, and baselines.</td>
                   <td>
                     <div class="link-group">
-                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/cmd/gardenlint" target="_blank" rel="noopener noreferrer">GitHub</a>
-                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/cmd/gardenlint" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/tools/gardenlint" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/tools/gardenlint" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
                     </div>
                   </td>
                 </tr>
                 <tr>
-                  <td><code>cmd/gardenmigrate</code></td>
+                  <td><code>tools/gardenmigrate</code></td>
                   <td><span class="badge badge-module">garden/cmd</span></td>
                   <td>AST rewriter (<code>rewrite</code>) and escape-hatch inventory/ratchet snapshotter (<code>burndown</code>).</td>
                   <td>
                     <div class="link-group">
-                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/cmd/gardenmigrate" target="_blank" rel="noopener noreferrer">GitHub</a>
-                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/cmd/gardenmigrate" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/tools/gardenmigrate" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/tools/gardenmigrate" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
                     </div>
                   </td>
                 </tr>
                 <tr>
-                  <td><code>cmd/gardenreview</code></td>
+                  <td><code>tools/gardenreview</code></td>
                   <td><span class="badge badge-module">garden/cmd</span></td>
                   <td>PR/diff analyzer emitting Markdown, GitHub annotations, or SARIF; enforces <code>// garden:audit</code> comments and baseline integrity.</td>
                   <td>
                     <div class="link-group">
-                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/cmd/gardenreview" target="_blank" rel="noopener noreferrer">GitHub</a>
-                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/cmd/gardenreview" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/tools/gardenreview" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/tools/gardenreview" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
                     </div>
                   </td>
                 </tr>
                 <tr>
                   <td><code>reporting</code></td>
-                  <td><span class="badge badge-module">garden/reporting</span></td>
+                  <td><span class="badge badge-module">garden/tools/reporting</span></td>
                   <td>Zero-dependency W3C Reporting API v1 (<code>application/reports+json</code>) and legacy CSP report handler with <code>SlogSink</code>, <code>MemorySink</code>, and IP rate limiter.</td>
                   <td>
                     <div class="link-group">
                       <a class="mini-link" href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer">GitHub</a>
-                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/reporting" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/tools/reporting" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
                     </div>
                   </td>
                 </tr>
                 <tr>
                   <td><code>reporting/cmd/reporting-collector</code></td>
-                  <td><span class="badge badge-module">garden/reporting</span></td>
+                  <td><span class="badge badge-module">garden/tools/reporting</span></td>
                   <td>Standalone hardened HTTP collector binary for rolling out <code>SecurityHeaders</code> in Report-Only mode.</td>
                   <td>
                     <div class="link-group">
                       <a class="mini-link" href="https://github.com/empijei/garden/tree/main/reporting/cmd/reporting-collector" target="_blank" rel="noopener noreferrer">GitHub</a>
-                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/reporting/cmd/reporting-collector" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/tools/reporting/cmd/reporting-collector" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
                     </div>
                   </td>
                 </tr>
@@ -697,8 +697,8 @@ gardenlint -allow-stdlib=<span class="tok-str">"example.com/app/adapter=database
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
             <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer"><code>garden/reporting</code> (Go 1.25+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/skills" target="_blank" rel="noopener noreferrer"><code>skills/</code> (Agent guides)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code> (Agent guides)</a></li>
           </ul>
         </div>
       </div>

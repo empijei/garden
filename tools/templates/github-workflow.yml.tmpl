@@ -1,0 +1,35 @@
+name: Garden Security Gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  garden:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Install garden tooling
+        run: |
+          go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
+          go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest
+
+      - name: Run tests
+        run: go test -race ./...
+
+      - name: Run gardenlint with baseline ratchet
+        run: gardenlint -baseline=.garden-baseline.json ./...
+
+      - name: Review PR diff for escape-hatch regressions
+        if: github.event_name == 'pull_request'
+        run: |
+          gardenreview -range="origin/${{ github.base_ref }}...HEAD" -format=github -require-audit-comment
+          gardenreview -range="origin/${{ github.base_ref }}...HEAD" -format=markdown -fail-on-errors=false >> "$GITHUB_STEP_SUMMARY"

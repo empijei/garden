@@ -106,9 +106,9 @@
               <p>Confirm your repo targets Go 1.25+, tests pass (<code>go test ./...</code>), and install the three CLIs from the separate <code>cmd</code> module:</p>
               <div class="code-card">
                 <div class="code-header"><span class="code-header-label">shell</span></div>
-<pre><code>go install github.com/empijei/garden/cmd/gardenlint/cmd/gardenlint@latest
-go install github.com/empijei/garden/cmd/gardenmigrate/cmd/gardenmigrate@latest
-go install github.com/empijei/garden/cmd/gardenreview/cmd/gardenreview@latest</code></pre>
+<pre><code>go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
+go install github.com/empijei/garden/tools/gardenmigrate/cmd/gardenmigrate@latest
+go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest</code></pre>
               </div>
             </li>
 
@@ -149,10 +149,10 @@ gardenmigrate burndown -write-baseline=.garden-baseline.json .</code></pre>
         <section id="templates">
           <h2>CI, CODEOWNERS &amp; AGENTS.md Templates</h2>
           <p>
-            Ready-to-copy templates live in <a href="https://github.com/empijei/garden/tree/main/templates" target="_blank" rel="noopener noreferrer"><code>templates/</code></a> in the repository.
+            Ready-to-copy templates live in <a href="https://github.com/empijei/garden/tree/main/tools/templates" target="_blank" rel="noopener noreferrer"><code>tools/templates/</code></a> in the repository.
           </p>
 
-          <h3>GitHub Actions Workflow (<code>templates/github-workflow.yml.tmpl</code>)</h3>
+          <h3>GitHub Actions Workflow (<code>tools/templates/github-workflow.yml.tmpl</code>)</h3>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">.github/workflows/garden.yml</span></div>
 <pre><code>name: Garden Security Gates
@@ -176,8 +176,8 @@ jobs:
 
       - name: Install garden tooling
         run: |
-          go install github.com/empijei/garden/cmd/gardenlint/cmd/gardenlint@latest
-          go install github.com/empijei/garden/cmd/gardenreview/cmd/gardenreview@latest
+          go install github.com/empijei/garden/tools/gardenlint/cmd/gardenlint@latest
+          go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest
 
       - name: Run tests
         run: go test -race ./...
@@ -192,7 +192,7 @@ jobs:
           gardenreview -range="origin/${{ github.base_ref }}...HEAD" -format=markdown -fail-on-errors=false &gt;&gt; "$GITHUB_STEP_SUMMARY"</code></pre>
           </div>
 
-          <h3>CODEOWNERS (<code>templates/CODEOWNERS.tmpl</code>)</h3>
+          <h3>CODEOWNERS (<code>tools/templates/CODEOWNERS.tmpl</code>)</h3>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">CODEOWNERS</span></div>
 <pre><code># Garden escape-hatch &amp; baseline governance (replace @org/security with your team)
@@ -201,7 +201,7 @@ jobs:
 **/uncheckedconversions/**         @org/security</code></pre>
           </div>
 
-          <h3>Coding-Agent Policy (<code>templates/AGENTS.md.tmpl</code>)</h3>
+          <h3>Coding-Agent Policy (<code>tools/templates/AGENTS.md.tmpl</code>)</h3>
           <p>Append this policy to your repository's <code>AGENTS.md</code> or <code>CLAUDE.md</code> so coding agents never reach for escape hatches to silence compiler errors:</p>
           <div class="code-card">
             <div class="code-header"><span class="code-header-label">AGENTS.md</span></div>
@@ -235,22 +235,22 @@ This repository uses [`github.com/empijei/garden`](https://github.com/empijei/ga
 
         <section id="skills">
           <h2>Bundled Agent Skills</h2>
-          <p>Three task-specific skills ship inside <a href="https://github.com/empijei/garden/tree/main/skills" target="_blank" rel="noopener noreferrer"><code>skills/</code></a>:</p>
+          <p>Three task-specific skills ship inside <a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code></a>:</p>
           <div class="grid-3">
             <div class="card">
               <h3><code>garden-adopt</code></h3>
               <p>Runs baseline checks, executes <code>gardenmigrate rewrite</code>, handles manual HTTP/crypto fixes, records <code>.garden-baseline.json</code>, and wires CI + <code>AGENTS.md</code>.</p>
-              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/skills/garden-adopt/SKILL.md" target="_blank" rel="noopener noreferrer">View SKILL.md &rarr;</a>
+              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/tools/skills/garden-adopt/SKILL.md" target="_blank" rel="noopener noreferrer">View SKILL.md &rarr;</a>
             </div>
             <div class="card">
               <h3><code>garden-burndown</code></h3>
               <p>Inventories debt via <code>gardenmigrate burndown -json</code>, upgrades one cohesive package per PR to safe idioms, and shrinks <code>.garden-baseline.json</code>.</p>
-              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/skills/garden-burndown/SKILL.md" target="_blank" rel="noopener noreferrer">View SKILL.md &rarr;</a>
+              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/tools/skills/garden-burndown/SKILL.md" target="_blank" rel="noopener noreferrer">View SKILL.md &rarr;</a>
             </div>
             <div class="card">
               <h3><code>garden-headers-rollout</code></h3>
               <p>Deploys the <code>reporting</code> collector, enables <code>SecurityHeaders</code> in Report-Only mode, triages violations, and flips to enforcement safely.</p>
-              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/skills/garden-headers-rollout/SKILL.md" target="_blank" rel="noopener noreferrer">View SKILL.md &rarr;</a>
+              <a class="card-footer-link" href="https://github.com/empijei/garden/blob/main/tools/skills/garden-headers-rollout/SKILL.md" target="_blank" rel="noopener noreferrer">View SKILL.md &rarr;</a>
             </div>
           </div>
         </section>
@@ -455,8 +455,8 @@ handler := http.<span class="tok-fn">NewCrossOriginProtection</span>().<span cla
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
             <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer"><code>garden/reporting</code> (Go 1.25+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/skills" target="_blank" rel="noopener noreferrer"><code>skills/</code> (Agent guides)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code> (Agent guides)</a></li>
           </ul>
         </div>
       </div>

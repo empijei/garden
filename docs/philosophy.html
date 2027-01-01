@@ -269,7 +269,7 @@
         <section id="static-enforcement">
           <h2>4. Static Enforcement (<code>gardenlint</code>)</h2>
           <p>
-            A hardened library only protects a repository if callers cannot accidentally import the unhardened stdlib package or smuggle a runtime string around the type system. The companion <code>go/analysis</code> linter <code>cmd/gardenlint</code> closes every remaining bypass loop:
+            A hardened library only protects a repository if callers cannot accidentally import the unhardened stdlib package or smuggle a runtime string around the type system. The companion <code>go/analysis</code> linter <code>tools/gardenlint</code> closes every remaining bypass loop:
           </p>
           <ul>
             <li><strong>Import policing:</strong> Flags direct imports of all 32 replaced stdlib packages and all 20 outright banned packages, plus unapproved <code>legacyconversions</code> and <code>uncheckedconversions</code> imports (supporting granular <code>-allow-stdlib</code> exemptions where needed).</li>
@@ -286,8 +286,8 @@
           </p>
           <ol>
             <li><strong>Package &amp; symbol doc comments:</strong> Conversion subpackages warn readers directly in GoDoc that they must never be used in new code or to silence compiler errors.</li>
-            <li><strong>Repository instructions (<code>templates/AGENTS.md.tmpl</code>):</strong> Drop-in policy for <code>AGENTS.md</code> / <code>CLAUDE.md</code> explicitly forbidding new <code>legacyconversions</code> and autonomous <code>uncheckedconversions</code>, paired with safe-idiom quick references.</li>
-            <li><strong>Agent skills (<code>skills/</code>):</strong> Dedicated workflows (<code>garden-adopt</code>, <code>garden-burndown</code>, <code>garden-headers-rollout</code>) steer coding agents to refactor to safe APIs and stop for human review if truly blocked.</li>
+            <li><strong>Repository instructions (<code>tools/templates/AGENTS.md.tmpl</code>):</strong> Drop-in policy for <code>AGENTS.md</code> / <code>CLAUDE.md</code> explicitly forbidding new <code>legacyconversions</code> and autonomous <code>uncheckedconversions</code>, paired with safe-idiom quick references.</li>
+            <li><strong>Agent skills (<code>tools/skills/</code>):</strong> Dedicated workflows (<code>garden-adopt</code>, <code>garden-burndown</code>, <code>garden-headers-rollout</code>) steer coding agents to refactor to safe APIs and stop for human review if truly blocked.</li>
             <li><strong>Self-correcting CI &amp; PR gates:</strong> Actionable <code>gardenlint</code> diagnostics point straight to the safe replacement, while <code>gardenreview</code> annotates diffs, requires <code>// garden:audit &lt;reason&gt;</code> on new <code>uncheckedconversions</code>, and flags manual inflation of <code>.garden-baseline.json</code>.</li>
           </ol>
         </section>
@@ -321,7 +321,7 @@
                   <td>Static analysis &amp; adoption CLIs: <code>gardenlint</code>, <code>gardenmigrate</code>, and <code>gardenreview</code>.</td>
                 </tr>
                 <tr>
-                  <td><code>github.com/empijei/garden/reporting</code></td>
+                  <td><code>github.com/empijei/garden/tools/reporting</code></td>
                   <td>Go 1.25+</td>
                   <td><strong>0</strong></td>
                   <td>Standalone collector library &amp; <code>reporting-collector</code> binary for W3C Reporting API v1 (<code>application/reports+json</code>) and legacy CSP reports.</td>
@@ -395,8 +395,8 @@
           <ul>
             <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
             <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer"><code>garden/reporting</code> (Go 1.25+)</a></li>
-            <li><a href="https://github.com/empijei/garden/tree/main/skills" target="_blank" rel="noopener noreferrer"><code>skills/</code> (Agent guides)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/reporting" target="_blank" rel="noopener noreferrer"><code>garden/tools/reporting</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/tools/skills" target="_blank" rel="noopener noreferrer"><code>tools/skills/</code> (Agent guides)</a></li>
           </ul>
         </div>
       </div>

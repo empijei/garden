@@ -24,7 +24,7 @@ Every package in `garden` adheres to four load-bearing invariants:
 
 4. **Static Enforcement (Closing the Bypass Loop)**
    - A hardened library only works if callers cannot accidentally import the unhardened stdlib package, bypass safe helpers on stdlib interfaces, or forge sealed types with `unsafe`/`reflect`.
-   - `garden` will ship a companion `go/analysis` linter (`cmd/gardenlint`, isolated in its own `go.mod` so the core `github.com/empijei/garden` module remains strictly **zero-dependency**) that:
+   - `garden` will ship a companion `go/analysis` linter (`tools/gardenlint`, isolated in its own `go.mod` so the core `github.com/empijei/garden` module remains strictly **zero-dependency**) that:
      - Bans direct imports of replaced/unsafe stdlib packages and restricts `uncheckedconversions`, `legacyconversions`, `unsafe`, and `reflect`.
      - Prevents the Go generics `~string` constructor-bypass (passing a `stringConstant`-taking constructor such as `sql.New` as a function value into a generic `func[T ~string](ctor func(T) ..., s string)` so type inference instantiates `T` with the unexported `stringConstant` and converts a runtime `string` via `T(s)`), by flagging non-direct-call uses of safe constructors / generic instantiation over unexported `stringConstant` types.
      - Enforces safe usage of stdlib interfaces that must remain compatible for adoption—in particular, banning raw writes to `http.ResponseWriter` (`w.Write`, `io.WriteString`, `fmt.Fprint*`, `io.Copy`) in favor of `garden/net/http`'s safe response helpers.
@@ -37,17 +37,20 @@ Every package in `garden` adheres to four load-bearing invariants:
 garden/
 ├── go.mod                   # Zero-dependency core module (github.com/empijei/garden)
 ├── ROADMAP.md
-├── cmd/
+├── tools/
 │   ├── go.mod               # Separate tooling module (golang.org/x/tools)
 │   ├── gardenlint/          # go/analysis CLI banning unhardened stdlib imports & bypasses
-│   └── gardenmigrate/       # Automated codemod: blanket legacyconversions + burndown inventory
-├── reporting/
-│   ├── go.mod               # Separate module: web security report collector endpoint
-│   └── ...                  # Reporting API (application/reports+json) & legacy CSP report collector
-├── skills/                  # Agent skills (SKILL.md) for adoption & gradual legacyconversions burndown
-│   ├── garden-adopt/        # Blanket migration + gardenlint ratchet setup
-│   ├── garden-burndown/     # Incremental upgrade from legacyconversions to safe idioms
-│   └── garden-headers-rollout/ # Report-Only rollout, report triage, and switch to enforcement
+│   ├── gardenmigrate/       # Automated codemod: blanket legacyconversions + burndown inventory
+│   ├── gardenreview/        # PR/diff analyzer & reviewer bot
+│   ├── reporting/
+│   │   ├── go.mod           # Separate module: web security report collector endpoint
+│   │   └── ...              # Reporting API (application/reports+json) & legacy CSP report collector
+│   ├── skills/              # Agent skills (SKILL.md) for adoption & gradual legacyconversions burndown
+│   │   ├── garden-adopt/    # Blanket migration + gardenlint ratchet setup
+│   │   ├── garden-burndown/ # Incremental upgrade from legacyconversions to safe idioms
+│   │   └── garden-headers-rollout/ # Report-Only rollout, report triage, and switch to enforcement
+│   ├── templates/           # Drop-in CODEOWNERS, AGENTS.md, and GitHub Actions templates
+│   └── assets/              # README illustrations
 ├── internal/
 │   ├── raw/                 # Internal bridge for legacyconversions / uncheckedconversions
 │   └── compiletest/         # Negative-compilation test harness (verifies runtime strings fail to compile)
@@ -152,7 +155,7 @@ Work is ordered by causal dependencies so independent packages can be developed 
    - Dual escape-hatch layout: `legacyconversions` (migration debt) and `uncheckedconversions` (audited runtime construction), plus doc warnings.
    - Type-alias re-export conventions for stdlib compatibility.
 3. **Build `internal/compiletest`**: a fast test helper (using `go/types` or `go test` on `txtar` snippets) that asserts **negative compilation**—proving that passing a dynamic `string` to any `garden` sink fails to type-check.
-4. **Scaffold `cmd/gardenlint`** (in its own `go.mod` to keep the root library zero-dependency):
+4. **Scaffold `tools/gardenlint`** (in its own `go.mod` to keep the root library zero-dependency):
    - Import-banning analyzer mapping banned stdlib packages → `garden` replacements, plus allowlist support for `legacyconversions`/`uncheckedconversions`.
    - `stringConstant` generic-bypass analyzer: detects passing any `garden` safe constructor (functions taking an unexported `stringConstant` parameter) as a function value—especially into `~string`-constrained generics where type inference allows `T(runtimeStr)` to forge a `stringConstant`—requiring safe constructors to be called directly with untyped constants.
    - `ResponseWriter` write-sink analyzer: flags direct calls to `w.Write(...)`, `io.WriteString(w, ...)`, `fmt.Fprint*(w, ...)`, and `io.Copy(w, ...)` where the target implements `http.ResponseWriter`, requiring callers to use `garden/net/http`'s approved safe write helpers instead.
@@ -181,16 +184,16 @@ Once Phase 0 is merged, these four packages have minimal coupling and can procee
 
 ### Phase 5 — Report Collector, Migration Tooling & Agent Skills
 *(Can begin as soon as Phase 1 packages land and grow incrementally with each tier.)*
-- **`reporting/` (separate Go module):**
+- **`tools/reporting/` (separate Go module):**
   - Hardened HTTP collector endpoint ingesting both **Reporting API v1** (`application/reports+json` via `Reporting-Endpoints`, covering `csp-violation`, `coop`, `coep`, `permissions-policy-violation`, etc.) and **legacy CSP reports** (`application/csp-report`).
   - Built-in request size caps, strict `Content-Type` checks, structured `log/slog` output, and a pluggable sink interface (logs, metrics, storage) to validate potential breakages during `*-Report-Only` rollouts before flipping to enforcement.
-- **`cmd/gardenmigrate` (ratchet migration CLI):**
+- **`tools/gardenmigrate` (ratchet migration CLI):**
   - **Blanket adoption pass:** Rewrites stdlib imports to `garden/...` and automatically wraps non-constant / incompatible call sites in `legacyconversions` so existing codebases compile immediately and can enable `gardenlint` in CI on day 1 to stop new unsafe code.
   - **Burndown reporting:** Enumerates remaining `legacyconversions` usages by package/type to track migration progress.
-- **`skills/` (agent skills):**
+- **`tools/skills/` (agent skills):**
   - `garden-adopt`: Runs `gardenmigrate` for blanket onboarding, wires `gardenlint` into CI, and configures `CODEOWNERS` / allowlists for `legacyconversions`.
   - `garden-burndown`: Systematically upgrades `legacyconversions` call sites slice-by-slice to proper safe-by-construction `garden` APIs (parameterized `TrustedSQL`, `os.Root`, `TrustedHTML`, `WriteHTML`/`WriteJSON`, etc.), verifying tests and `gardenlint` at each step.
-  - `garden-headers-rollout`: Guides enabling `web.dev/security` headers in Report-Only mode, wiring the `reporting/` collector, triaging violations, and graduating to enforcement mode.
+  - `garden-headers-rollout`: Guides enabling `web.dev/security` headers in Report-Only mode, wiring the `tools/reporting/` collector, triaging violations, and graduating to enforcement mode.
 
 ---
 
@@ -215,8 +218,8 @@ Every package must ship with three categories of tests before it is considered c
 ## 6. Settled Design Decisions
 
 1. **Module Path & Go Version Floor:** `github.com/empijei/garden`, targeting **Go 1.25+** (leveraging native `os.Root` and `http.CrossOriginProtection`).
-2. **Zero External Dependencies:** All runtime packages in the root `github.com/empijei/garden` module wrap the Go standard library directly with **zero third-party dependencies**. Tooling that needs `golang.org/x/tools/go/analysis` (`cmd/gardenlint`) lives in a separate nested `go.mod` so library consumers inherit no external dependencies.
+2. **Zero External Dependencies:** All runtime packages in the root `github.com/empijei/garden` module wrap the Go standard library directly with **zero third-party dependencies**. Tooling that needs `golang.org/x/tools/go/analysis` (`tools/gardenlint`) lives in a separate nested `go.mod` so library consumers inherit no external dependencies.
 3. **`net/http` Interfaces + Static Analysis for `ResponseWriter`:** Keep standard `http.Handler` and `http.ResponseWriter` interfaces so adoption remains ergonomic across the Go ecosystem. Enforce safe response writing (preventing XSS / missing `Content-Type` / MIME sniffing) by providing typed helpers (`WriteHTML`, `WriteJSON`, `WriteText`, etc.) and banning raw `ResponseWriter` writes via a dedicated `gardenlint` pass.
 4. **Dual Escape Hatches:** Keep both `legacyconversions` (for incremental migration debt) and `uncheckedconversions` (for audited runtime construction), isolated behind `internal/raw`.
-5. **`web.dev/security` Headers Middleware & Report-Only Rollout:** Provide a simple `garden/net/http` middleware modeled on Go's `http.CrossOriginProtection` (`New...` + `.Handler(h)` with explicit opt-out/bypass hooks and Report-Only mode) that enables all `web.dev/security` recommended headers (`CSP`, `COOP`, `COEP`, `CORP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) by default. Pair it with a standalone `reporting/` module providing a hardened collector endpoint (`application/reports+json` and `application/csp-report`) to validate breakages before enforcement.
-6. **Ratchet Migration via Codemod + Agent Skills:** Ship `cmd/gardenmigrate` to mechanically swap imports and blanket-wrap existing call sites in `legacyconversions` (enabling `gardenlint` immediately to prevent regressions), paired with `skills/` (`garden-adopt`, `garden-burndown`, `garden-headers-rollout`) so coding agents can systematically upgrade `legacyconversions` to idiomatic safe `garden` usage over time.
+5. **`web.dev/security` Headers Middleware & Report-Only Rollout:** Provide a simple `garden/net/http` middleware modeled on Go's `http.CrossOriginProtection` (`New...` + `.Handler(h)` with explicit opt-out/bypass hooks and Report-Only mode) that enables all `web.dev/security` recommended headers (`CSP`, `COOP`, `COEP`, `CORP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) by default. Pair it with a standalone `tools/reporting/` module providing a hardened collector endpoint (`application/reports+json` and `application/csp-report`) to validate breakages before enforcement.
+6. **Ratchet Migration via Codemod + Agent Skills:** Ship `tools/gardenmigrate` to mechanically swap imports and blanket-wrap existing call sites in `legacyconversions` (enabling `gardenlint` immediately to prevent regressions), paired with `tools/skills/` (`garden-adopt`, `garden-burndown`, `garden-headers-rollout`) so coding agents can systematically upgrade `legacyconversions` to idiomatic safe `garden` usage over time.
