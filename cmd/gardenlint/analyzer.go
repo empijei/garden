@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"os"
 	"os/exec"
@@ -96,6 +97,7 @@ var (
 	flagAllowStdlib    string
 	flagBaseline       string
 	flagDiffRef        string
+	flagCheckTests     bool
 )
 
 // Options configures a gardenlint Analyzer instance.
@@ -104,6 +106,7 @@ type Options struct {
 	AllowUnchecked map[string]bool
 	AllowStdlib    StdlibAllowlist
 	Baseline       *Baseline
+	CheckTests     bool
 	// DiffAddedLines maps normalized slash-separated file paths (relative or
 	// suffix-matched) to line numbers added/modified in a git diff. Any
 	// legacyconversions or uncheckedconversions usage on these lines is flagged.
@@ -239,7 +242,8 @@ func newAnalyzer() *analysis.Analyzer {
 	a.Flags.StringVar(&flagAllowUnchecked, "allow-unchecked", "", "comma-separated package paths allowed to import .../uncheckedconversions")
 	a.Flags.StringVar(&flagAllowStdlib, "allow-stdlib", "", "comma-separated global stdlib names or pkgPath=stdlib1|stdlib2 allowlist rules")
 	a.Flags.StringVar(&flagBaseline, "baseline", "", "path to .garden-baseline.json ratchet file produced by gardenmigrate burndown -write-baseline")
-	a.Flags.StringVar(&flagDiffRef, "diff", "", "git ref/range (e.g. origin/main...HEAD) to flag newly added legacyconversions/uncheckedconversions lines")
+	a.Flags.StringVar(&flagDiffRef, "git-diff", "", "git ref/range (e.g. origin/main...HEAD) to flag newly added legacyconversions/uncheckedconversions lines")
+	a.Flags.BoolVar(&flagCheckTests, "check-tests", false, "also enforce gardenlint rules on *_test.go files")
 	return a
 }
 
@@ -292,6 +296,7 @@ func run(pass *analysis.Pass) (any, error) {
 		AllowUnchecked: allowed,
 		AllowStdlib:    ParseAllowStdlib(flagAllowStdlib),
 		Baseline:       baseline,
+		CheckTests:     flagCheckTests,
 		DiffAddedLines: diffLines,
 	})
 }
@@ -367,25 +372,47 @@ func isLineInDiff(diffLines map[string]map[int]bool, normFile string, line int) 
 	return false
 }
 
+func isTestFile(pass *analysis.Pass, pos token.Pos) bool {
+	name := pass.Fset.Position(pos).Filename
+	return strings.HasSuffix(name, "_test.go")
+}
+
+func isGeneratedTestMain(pass *analysis.Pass, pos token.Pos) bool {
+	name := pass.Fset.Position(pos).Filename
+	return name != "" && !strings.HasSuffix(name, ".go")
+}
+
 func runWithOptions(pass *analysis.Pass, opts Options) (any, error) {
 	pkgPath := pass.Pkg.Path()
 	// Internal garden packages wrap stdlib directly and are exempt from import bans.
 	isGardenCore := strings.HasPrefix(pkgPath, gardenPrefix)
 	isHTTPImpl := pkgPath == gardenPrefix+"net/http" || pkgPath == gardenPrefix+"net/http/pprof"
 
-	if !isGardenCore {
-		checkImportsAndBaseline(pass, opts)
-		checkLinknameDirectives(pass)
+	filtered := make([]*ast.File, 0, len(pass.Files))
+	for _, f := range pass.Files {
+		if isGeneratedTestMain(pass, f.Pos()) {
+			continue
+		}
+		if !opts.CheckTests && isTestFile(pass, f.Pos()) {
+			continue
+		}
+		filtered = append(filtered, f)
 	}
-	checkGenericStringConstantBypass(pass)
+	files := filtered
+
+	if !isGardenCore {
+		checkImportsAndBaseline(pass, files, opts)
+		checkLinknameDirectives(pass, files)
+	}
+	checkGenericStringConstantBypass(pass, files, opts)
 	if !isHTTPImpl {
-		checkResponseWriterWrites(pass)
+		checkResponseWriterWrites(pass, files)
 	}
 	return nil, nil
 }
 
-func checkLinknameDirectives(pass *analysis.Pass) {
-	for _, file := range pass.Files {
+func checkLinknameDirectives(pass *analysis.Pass, files []*ast.File) {
+	for _, file := range files {
 		for _, cg := range file.Comments {
 			for _, c := range cg.List {
 				if strings.HasPrefix(c.Text, "//go:linkname") {
@@ -417,9 +444,9 @@ func safeAlternativeHint(convPkg string) string {
 	}
 }
 
-func checkImportsAndBaseline(pass *analysis.Pass, opts Options) {
+func checkImportsAndBaseline(pass *analysis.Pass, files []*ast.File, opts Options) {
 	pkgPath := pass.Pkg.Path()
-	for _, file := range pass.Files {
+	for _, file := range files {
 		normFile := filepath.ToSlash(pass.Fset.Position(file.Pos()).Filename)
 		convAliases := map[string]string{} // local alias -> full conversion import path
 		for _, imp := range file.Imports {
@@ -531,9 +558,12 @@ func takesGardenStringConstant(fn *types.Func) bool {
 	return false
 }
 
-func checkGenericStringConstantBypass(pass *analysis.Pass) {
+func checkGenericStringConstantBypass(pass *analysis.Pass, files []*ast.File, opts Options) {
 	// 1. Check generic instantiations whose inferred type args contain a garden stringConstant.
 	for id, inst := range pass.TypesInfo.Instances {
+		if !opts.CheckTests && isTestFile(pass, id.Pos()) {
+			continue
+		}
 		for i := 0; i < inst.TypeArgs.Len(); i++ {
 			arg := inst.TypeArgs.At(i)
 			if isGardenStringConstant(arg) {
@@ -543,7 +573,7 @@ func checkGenericStringConstantBypass(pass *analysis.Pass) {
 	}
 
 	// 2. Flag any non-direct-call use of a garden safe constructor (function taking stringConstant).
-	for _, file := range pass.Files {
+	for _, file := range files {
 		parentStack := make([]ast.Node, 0, 32)
 		var visit func(n ast.Node) bool
 		visit = func(n ast.Node) bool {
@@ -694,7 +724,7 @@ func isAllowedResponseWriterCallee(fn *types.Func) bool {
 	p := fn.Pkg().Path()
 	if p == gardenPrefix+"net/http" {
 		switch fn.Name() {
-		case "WriteHTML", "WriteTemplate", "WriteNamedTemplate", "WriteJSON", "WriteText", "WriteNoContent", "WriteBytes", "Stream", "WriteDownload", "ServeSafeFile", "ServeSafeFileFromRoot", "Error", "Redirect", "RedirectSameOrigin", "RedirectAllowlistedHost", "SetSecureCookie", "SetOriginScopedCookie":
+		case "WriteHTML", "WriteTemplate", "WriteNamedTemplate", "WriteJSON", "WriteText", "WriteNoContent", "WriteBytes", "Stream", "WriteDownload", "ServeContent", "ServeSafeFile", "ServeSafeFileFromRoot", "Error", "Redirect", "RedirectSameOrigin", "RedirectAllowlistedHost", "SetSecureCookie", "SetOriginScopedCookie":
 			return true
 		}
 	}
@@ -704,8 +734,8 @@ func isAllowedResponseWriterCallee(fn *types.Func) bool {
 	return false
 }
 
-func checkResponseWriterWrites(pass *analysis.Pass) {
-	for _, file := range pass.Files {
+func checkResponseWriterWrites(pass *analysis.Pass, files []*ast.File) {
+	for _, file := range files {
 		var funcResultStack []*types.Tuple
 		var visit func(n ast.Node) bool
 		visit = func(n ast.Node) bool {
@@ -763,6 +793,10 @@ func checkResponseWriterWrites(pass *analysis.Pass) {
 					callee, _ = pass.TypesInfo.Uses[fun.Sel].(*types.Func)
 				case *ast.Ident:
 					callee, _ = pass.TypesInfo.Uses[fun].(*types.Func)
+				}
+				if callee != nil && callee.Pkg() != nil && callee.Pkg().Path() == "net/http" && callee.Name() == "ServeContent" {
+					pass.Reportf(node.Pos(), "calling stdlib net/http.ServeContent is banned; use garden/net/http.ServeContent or ServeSafeFileFromRoot to enforce safe media types and nosniff")
+					return true
 				}
 				if isAllowedResponseWriterCallee(callee) {
 					if callee != nil && callee.Pkg() != nil && callee.Pkg().Path() == gardenPrefix+"net/http" && callee.Name() == "SetSecureCookie" && len(node.Args) >= 2 {

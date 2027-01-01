@@ -205,6 +205,9 @@ type Tx struct {
 func (tx *Tx) Commit() error   { return tx.inner.Commit() }
 func (tx *Tx) Rollback() error { return tx.inner.Rollback() }
 
+// Unwrap returns the underlying *database/sql.Tx for ecosystem interoperability.
+func (tx *Tx) Unwrap() *stdsql.Tx { return tx.inner }
+
 func (tx *Tx) Stmt(stmt *Stmt) *Stmt {
 	return &Stmt{inner: tx.inner.Stmt(stmt.inner)}
 }
@@ -260,6 +263,9 @@ type Conn struct {
 
 func (c *Conn) Close() error                          { return c.inner.Close() }
 func (c *Conn) PingContext(ctx context.Context) error { return c.inner.PingContext(ctx) }
+
+// Unwrap returns the underlying *database/sql.Conn for ecosystem interoperability.
+func (c *Conn) Unwrap() *stdsql.Conn { return c.inner }
 func (c *Conn) BeginTx(ctx context.Context, opts *TxOptions) (*Tx, error) {
 	tx, err := c.inner.BeginTx(ctx, opts)
 	if err != nil {

@@ -163,11 +163,35 @@ func TestJSONAndXMLHardening(t *testing.T) {
 	if err := smallDec.Decode(&target); !errors.Is(err, json.ErrInputTooLarge) {
 		t.Fatalf("expected streaming ErrInputTooLarge, got %v", err)
 	}
+	// Single-return-value json.NewDecoder matches stdlib ergonomics.
+	if err := json.NewDecoder(strings.NewReader(`{"A":99}`)).Decode(&target); err != nil || target.A != 99 {
+		t.Fatalf("json.NewDecoder valid failed: %+v, %v", target, err)
+	}
+	if err := json.NewDecoder(strings.NewReader(`{"A":1,"Extra":2}`)).Decode(&target); err == nil {
+		t.Fatal("expected json.NewDecoder to reject unknown fields")
+	}
+	if err := json.NewDecoder(nil).Decode(&target); err == nil {
+		t.Fatal("expected json.NewDecoder(nil).Decode to fail")
+	}
 
 	var doc struct{ Body string }
 	billionLaughs := `<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol">]><doc>&lol;</doc>`
 	if err := xml.Unmarshal([]byte(billionLaughs), &doc); !errors.Is(err, xml.ErrDirectiveBlocked) {
 		t.Fatalf("expected ErrDirectiveBlocked, got %v", err)
+	}
+	// Single-return-value xml.NewDecoder defers validation errors to Decode/Token.
+	if err := xml.NewDecoder(strings.NewReader(`<doc><Body>ok</Body></doc>`)).Decode(&doc); err != nil || doc.Body != "ok" {
+		t.Fatalf("xml.NewDecoder valid failed: %+v, %v", doc, err)
+	}
+	if err := xml.NewDecoder(strings.NewReader(billionLaughs)).Decode(&doc); !errors.Is(err, xml.ErrDirectiveBlocked) {
+		t.Fatalf("expected xml.NewDecoder ErrDirectiveBlocked, got %v", err)
+	}
+	if err := xml.NewDecoder(nil).Decode(&doc); err == nil {
+		t.Fatal("expected xml.NewDecoder(nil).Decode to fail")
+	}
+	tokDec := xml.NewDecoder(strings.NewReader(`<doc/>`))
+	if tok, err := tokDec.Token(); err != nil || tok == nil {
+		t.Fatalf("xml.NewDecoder.Token = %v, %v", tok, err)
 	}
 	// Literal "<!DOCTYPE" inside CDATA or text must not trigger a false positive.
 	literalDoc := `<doc><Body><![CDATA[example <!DOCTYPE html> snippet]]></Body></doc>`
@@ -180,5 +204,8 @@ func TestJSONAndXMLHardening(t *testing.T) {
 	deep := strings.Repeat("<a>", 200) + "x" + strings.Repeat("</a>", 200)
 	if err := xml.UnmarshalWithLimits([]byte(deep), 1<<20, 50, &doc); !errors.Is(err, xml.ErrMaxDepthExceeded) {
 		t.Fatalf("expected ErrMaxDepthExceeded, got %v", err)
+	}
+	if err := xml.NewDecoder(strings.NewReader(deep)).Decode(&doc); !errors.Is(err, xml.ErrMaxDepthExceeded) {
+		t.Fatalf("expected xml.NewDecoder ErrMaxDepthExceeded, got %v", err)
 	}
 }

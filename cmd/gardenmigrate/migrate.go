@@ -282,6 +282,277 @@ func isStringConstantExpr(info *types.Info, expr ast.Expr) bool {
 	return tv.Value.Kind() == constant.String
 }
 
+var gardenFilepathExports = map[string]bool{
+	"Separator":     true,
+	"ListSeparator": true,
+	"Base":          true,
+	"Ext":           true,
+	"IsLocal":       true,
+	"Clean":         true,
+	"Match":         true,
+	"Split":         true,
+	"ToSlash":       true,
+	"FromSlash":     true,
+	"Localize":      true,
+	"SafeRelJoin":   true,
+	"WalkRoot":      true,
+}
+
+var gardenOSExports = map[string]bool{
+	"File":                 true,
+	"FileInfo":             true,
+	"FileMode":             true,
+	"DirEntry":             true,
+	"PathError":            true,
+	"ProcessState":         true,
+	"Signal":               true,
+	"Root":                 true,
+	"TrustedPath":          true,
+	"TrustedEnvValue":      true,
+	"O_RDONLY":             true,
+	"O_WRONLY":             true,
+	"O_RDWR":               true,
+	"O_APPEND":             true,
+	"O_CREATE":             true,
+	"O_EXCL":               true,
+	"O_SYNC":               true,
+	"O_TRUNC":              true,
+	"ModeDir":              true,
+	"ModeAppend":           true,
+	"ModeExclusive":        true,
+	"ModeTemporary":        true,
+	"ModeSymlink":          true,
+	"ModeDevice":           true,
+	"ModeNamedPipe":        true,
+	"ModeSocket":           true,
+	"ModeSetuid":           true,
+	"ModeSetgid":           true,
+	"ModeCharDevice":       true,
+	"ModeSticky":           true,
+	"ModeIrregular":        true,
+	"ModeType":             true,
+	"ModePerm":             true,
+	"DefaultFilePerm":      true,
+	"DefaultDirPerm":       true,
+	"Stdin":                true,
+	"Stdout":               true,
+	"Stderr":               true,
+	"Args":                 true,
+	"Interrupt":            true,
+	"Kill":                 true,
+	"ErrInvalid":           true,
+	"ErrPermission":        true,
+	"ErrExist":             true,
+	"ErrNotExist":          true,
+	"ErrClosed":            true,
+	"ErrNoDeadline":        true,
+	"Getenv":               true,
+	"LookupEnv":            true,
+	"Environ":              true,
+	"Executable":           true,
+	"Getwd":                true,
+	"Getpid":               true,
+	"Getppid":              true,
+	"Getuid":               true,
+	"Geteuid":              true,
+	"Getgid":               true,
+	"Getegid":              true,
+	"Hostname":             true,
+	"TempDir":              true,
+	"UserCacheDir":         true,
+	"UserConfigDir":        true,
+	"UserHomeDir":          true,
+	"Pipe":                 true,
+	"IsExist":              true,
+	"IsNotExist":           true,
+	"IsPermission":         true,
+	"IsTimeout":            true,
+	"SameFile":             true,
+	"Exit":                 true,
+	"EnvValueFromConstant": true,
+	"PathFromConstant":     true,
+	"Setenv":               true,
+	"Unsetenv":             true,
+	"OpenRoot":             true,
+	"OpenTempRoot":         true,
+	"Open":                 true,
+	"ReadFile":             true,
+	"WriteFile":            true,
+	"Mkdir":                true,
+	"MkdirAll":             true,
+	"Stat":                 true,
+	"Lstat":                true,
+	"DirFS":                true,
+	"ReadDir":              true,
+	"Create":               true,
+	"OpenFile":             true,
+	"Remove":               true,
+	"RemoveAll":            true,
+	"Rename":               true,
+	"CreateTemp":           true,
+	"MkdirTemp":            true,
+}
+
+func fileHasUnsupportedPkgSym(file *ast.File, alias string, allowed map[string]bool) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != alias {
+			return true
+		}
+		if !allowed[sel.Sel.Name] {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}
+
+func fileAccessesCSVStructField(info *types.Info, file *ast.File) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		selExpr, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := info.Selections[selExpr]
+		if !ok || sel.Kind() != types.FieldVal {
+			return true
+		}
+		named := derefNamed(sel.Recv())
+		if named == nil || named.Obj() == nil || named.Obj().Pkg() == nil {
+			return true
+		}
+		if named.Obj().Pkg().Path() == "encoding/csv" && (named.Obj().Name() == "Reader" || named.Obj().Name() == "Writer") {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}
+
+func fileHasDynamicFmtFormat(info *types.Info, file *ast.File, fmtAlias string) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != fmtAlias {
+			return true
+		}
+		var fmtIdx int
+		switch sel.Sel.Name {
+		case "Printf", "Sprintf", "Errorf", "Scanf", "Appendf":
+			fmtIdx = 0
+		case "Fprintf", "Sscanf", "Fscanf":
+			fmtIdx = 1
+		default:
+			return true
+		}
+		if len(call.Args) > fmtIdx && !isStringConstantExpr(info, call.Args[fmtIdx]) {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}
+
+func isRandReaderExpr(expr ast.Expr, randAlias string) bool {
+	sel, ok := expr.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Reader" {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	return ok && id.Name == randAlias
+}
+
+func fileHasIncompatibleCryptoRandUsage(file *ast.File, randAlias string) bool {
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != randAlias {
+			return true
+		}
+		if (sel.Sel.Name == "Int" || sel.Sel.Name == "Prime") && len(call.Args) >= 1 && !isRandReaderExpr(call.Args[0], randAlias) {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}
+
+func fileHasIncompatibleOSUsage(info *types.Info, file *ast.File, osAlias string) bool {
+	if fileHasUnsupportedPkgSym(file, osAlias, gardenOSExports) {
+		return true
+	}
+	found := false
+	ast.Inspect(file, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok || id.Name != osAlias {
+			return true
+		}
+		switch sel.Sel.Name {
+		case "Setenv", "Unsetenv":
+			if len(call.Args) >= 1 && !isStringConstantExpr(info, call.Args[0]) {
+				found = true
+				return false
+			}
+		case "CreateTemp", "MkdirTemp":
+			if len(call.Args) >= 2 && !isStringConstantExpr(info, call.Args[1]) {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
+}
+
 func fileCallsURLParse(file *ast.File, urlAlias string) bool {
 	found := false
 	ast.Inspect(file, func(n ast.Node) bool {
@@ -330,10 +601,33 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 			existingAliasByPath[p] = name
 		}
 		if gardenPath, ok := migratableImports[p]; ok {
-			// Skip swapping net/url when the file uses raw Parse / ParseRequestURI,
-			// whose *url.URL return type differs from garden's TrustedURL.
-			if p == "net/url" && fileCallsURLParse(file, name) {
-				continue
+			// Skip swapping stdlib imports when the file uses incompatible APIs
+			// that cannot be rewritten mechanically to compile on day 1.
+			switch p {
+			case "net/url":
+				if fileCallsURLParse(file, name) {
+					continue
+				}
+			case "path/filepath":
+				if fileHasUnsupportedPkgSym(file, name, gardenFilepathExports) {
+					continue
+				}
+			case "encoding/csv":
+				if fileAccessesCSVStructField(info, file) {
+					continue
+				}
+			case "fmt":
+				if fileHasDynamicFmtFormat(info, file, name) {
+					continue
+				}
+			case "os":
+				if fileHasIncompatibleOSUsage(info, file, name) {
+					continue
+				}
+			case "crypto/rand":
+				if fileHasIncompatibleCryptoRandUsage(file, name) {
+					continue
+				}
 			}
 			localToStd[name] = p
 			imp.Path.Value = strconv.Quote(gardenPath)
@@ -440,7 +734,7 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 						legacyFunc: "RiskilyAssumeTrustedPath",
 					}
 					switch sel.Sel.Name {
-					case "Open", "ReadFile", "WriteFile", "Mkdir", "MkdirAll", "Stat", "Lstat", "OpenRoot", "Create", "OpenFile", "Remove", "RemoveAll", "ReadDir", "DirFS":
+					case "Open", "ReadFile", "WriteFile", "Mkdir", "MkdirAll", "Stat", "Lstat", "OpenRoot", "Create", "OpenFile", "Remove", "RemoveAll", "ReadDir", "DirFS", "CreateTemp", "MkdirTemp":
 						if len(call.Args) >= 1 {
 							call.Args[0] = wrapExpr(call.Args[0], pathSpec)
 						}
@@ -459,6 +753,10 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 								legacyFunc: "RiskilyAssumeTrustedEnvValue",
 							})
 						}
+					}
+				case "crypto/rand":
+					if (sel.Sel.Name == "Int" || sel.Sel.Name == "Prime") && len(call.Args) >= 2 && isRandReaderExpr(call.Args[0], id.Name) {
+						call.Args = call.Args[1:]
 					}
 				}
 				return true

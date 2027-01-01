@@ -3,6 +3,7 @@ package httpwriter
 import (
 	"io"
 	"strings"
+	"time"
 
 	"github.com/empijei/garden/fmt"
 	"github.com/empijei/garden/html/template"
@@ -57,6 +58,7 @@ func GoodWrites(w http.ResponseWriter, r *http.Request) {
 	_, _ = http.Stream(w, http.StatusOK, "text/event-stream", strings.NewReader("data: ok\n\n"))
 	_, _ = http.WriteDownload(w, "report.pdf", strings.NewReader("pdf"))
 	_ = http.ServeSafeFile(w, r, os.PathFromConstant("static/logo.png"))
+	_ = http.ServeContent(w, r, "logo.png", time.Time{}, strings.NewReader("png"))
 	http.WriteNoContent(w, http.StatusNoContent)
 	http.Error(w, "nope", http.StatusBadRequest)
 	http.Redirect(w, r, url.FromConstant("/home"), http.StatusFound)

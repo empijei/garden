@@ -1,7 +1,10 @@
 package gardenlint_test
 
 import (
+	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/empijei/garden/cmd/gardenlint"
@@ -35,6 +38,42 @@ func TestAllowStdlibAndBaseline(t *testing.T) {
 			},
 		},
 	}), "example.com/testmod/baseline")
+	analysistest.Run(t, testdata, gardenlint.NewConfiguredAnalyzerWithOptions(gardenlint.Options{
+		AllowStdlib: gardenlint.ParseAllowStdlib("example.com/testmod/servecontent=net/http"),
+	}), "example.com/testmod/servecontent")
+}
+
+func TestSkipTestsByDefaultAndCheckTestsFlag(t *testing.T) {
+	testdata := filepath.Join(analysistest.TestData(), "mod")
+	// Default CheckTests=false skips *_test.go files completely.
+	analysistest.Run(t, testdata, gardenlint.NewConfiguredAnalyzerWithOptions(gardenlint.Options{
+		CheckTests: false,
+	}), "example.com/testmod/testskipdefault")
+	// Opt-in CheckTests=true enforces all rules inside *_test.go files.
+	analysistest.Run(t, testdata, gardenlint.NewConfiguredAnalyzerWithOptions(gardenlint.Options{
+		CheckTests: true,
+	}), "example.com/testmod/testskip")
+}
+
+func TestGardenlintCLISmoke(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "gardenlint")
+	build := exec.Command("go", "build", "-o", bin, "./cmd/gardenlint")
+	build.Env = append(os.Environ(), "GOCACHE=/tmp/garden-gocache")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build ./cmd/gardenlint failed: %v\n%s", err, out)
+	}
+	help := exec.Command(bin, "-help")
+	outBytes, err := help.CombinedOutput()
+	out := string(outBytes)
+	// flag.Parse exits 0 or 2 on -help; panics exit 2 with "panic:".
+	if strings.Contains(out, "panic:") || strings.Contains(out, "flag redefined") {
+		t.Fatalf("gardenlint -help panicked (%v):\n%s", err, out)
+	}
+	for _, want := range []string{"-git-diff", "-check-tests"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("gardenlint -help missing %q:\n%s", want, out)
+		}
+	}
 }
 
 func TestParseUnifiedDiffAddedLines(t *testing.T) {

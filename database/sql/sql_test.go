@@ -87,12 +87,24 @@ func TestTrustedSQLAndCombinators(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BeginTx: %v", err)
 	}
+	if tx.Unwrap() == nil {
+		t.Fatal("tx.Unwrap() returned nil")
+	}
 	if _, err := tx.ExecContext(ctx, sql.New("DELETE FROM t WHERE id = ?"), 1); err != nil {
 		t.Fatalf("tx.ExecContext: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
+
+	sqlConn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("db.Conn: %v", err)
+	}
+	if sqlConn.Unwrap() == nil {
+		t.Fatal("sqlConn.Unwrap() returned nil")
+	}
+	_ = sqlConn.Close()
 
 	_ = uncheckedconversions.TrustedSQLFromStringKnownToSatisfyTypeContract("SELECT 1")
 	_ = legacyconversions.RiskilyAssumeTrustedSQL("SELECT 2")

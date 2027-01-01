@@ -1,6 +1,7 @@
 package http_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	stdtmpl "html/template"
@@ -8,6 +9,7 @@ import (
 	stdos "os"
 	"strings"
 	"testing"
+	"time"
 
 	gardentls "github.com/empijei/garden/crypto/tls"
 	"github.com/empijei/garden/html/template"
@@ -319,6 +321,44 @@ func TestServeSafeFile(t *testing.T) {
 		err = http.ServeSafeFile(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil), gardenos.PathFromConstant("/dev/null"))
 		if !errors.Is(err, http.ErrDisallowedMediaType) {
 			t.Fatalf("ServeSafeFile(/dev/null) = %v, want ErrDisallowedMediaType", err)
+		}
+	}
+}
+
+func TestServeContentHardened(t *testing.T) {
+	pngBytes := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'}
+	okRec := httptest.NewRecorder()
+	if err := http.ServeContent(okRec, httptest.NewRequest(http.MethodGet, "/img.png", nil), "img.png", time.Time{}, bytes.NewReader(pngBytes)); err != nil {
+		t.Fatalf("ServeContent(png): %v", err)
+	}
+	if okRec.Code != http.StatusOK || okRec.Header().Get("Content-Type") != "image/png" || okRec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected ServeContent(png) response: %d %v", okRec.Code, okRec.Header())
+	}
+	if !bytes.Equal(okRec.Body.Bytes(), pngBytes) {
+		t.Fatalf("ServeContent(png) body mismatch")
+	}
+
+	if err := http.ServeContent(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil), "img.png", time.Time{}, nil); err == nil {
+		t.Fatal("expected ServeContent(nil) to fail")
+	}
+
+	badCases := []struct {
+		name string
+		data []byte
+	}{
+		{"page.html", []byte("<html>hi</html>")},
+		{"xss.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>`)},
+		{"app.js", []byte("alert(1)")},
+		{"evil.png", []byte("<html><script>alert(1)</script></html>")},
+	}
+	for _, tc := range badCases {
+		rec := httptest.NewRecorder()
+		err := http.ServeContent(rec, httptest.NewRequest(http.MethodGet, "/"+tc.name, nil), tc.name, time.Time{}, bytes.NewReader(tc.data))
+		if !errors.Is(err, http.ErrDisallowedMediaType) {
+			t.Errorf("ServeContent(%s) = %v, want ErrDisallowedMediaType", tc.name, err)
+		}
+		if rec.Body.Len() != 0 || rec.Header().Get("Content-Type") != "" {
+			t.Errorf("ServeContent(%s) wrote response despite error: %v %q", tc.name, rec.Header(), rec.Body.String())
 		}
 	}
 }

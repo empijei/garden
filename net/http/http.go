@@ -154,7 +154,6 @@ var (
 	ParseHTTPVersion         = stdhttp.ParseHTTPVersion
 	ReadRequest              = stdhttp.ReadRequest
 	ReadResponse             = stdhttp.ReadResponse
-	ServeContent             = stdhttp.ServeContent
 	NotFound                 = stdhttp.NotFound
 	NotFoundHandler          = stdhttp.NotFoundHandler
 	RedirectHandler          = stdhttp.RedirectHandler
@@ -426,6 +425,66 @@ func hasActiveMarkupPrefix(sample []byte) bool {
 		bytes.HasPrefix(trimmed, []byte("<script"))
 }
 
+func detectSafeMediaType(name string, sample []byte) (string, error) {
+	sniffed, _, _ := mime.ParseMediaType(stdhttp.DetectContentType(sample))
+	sniffed = strings.ToLower(sniffed)
+	if activeMarkupTypes[sniffed] || hasActiveMarkupPrefix(sample) {
+		return "", fmt.Errorf("%w: detected active/markup content (%s)", ErrDisallowedMediaType, sniffed)
+	}
+
+	var extType string
+	if ext := filepath.Ext(name); ext != "" {
+		if mt, _, err := mime.ParseMediaType(mime.TypeByExtension(ext)); err == nil {
+			extType = strings.ToLower(mt)
+		}
+	}
+
+	contentType := extType
+	if contentType == "" {
+		contentType = sniffed
+	}
+	if !safeMediaTypes[contentType] {
+		return "", fmt.Errorf("%w: %q is not an allowed media type", ErrDisallowedMediaType, contentType)
+	}
+	// Reject mismatched non-generic sniffed content (e.g., PDF/ZIP renamed to .png).
+	if extType != "" && sniffed != "application/octet-stream" && sniffed != "text/plain" && sniffed != extType {
+		if !safeMediaTypes[sniffed] && sniffed != "application/ogg" {
+			return "", fmt.Errorf("%w: extension %q does not match sniffed content %q", ErrDisallowedMediaType, extType, sniffed)
+		}
+	}
+	return contentType, nil
+}
+
+// ServeContent wraps net/http.ServeContent, restricting served content to the
+// explicit non-scriptable media allowlist (raster images, audio, video, fonts)
+// and setting Content-Type and X-Content-Type-Options: nosniff before writing.
+func ServeContent(w ResponseWriter, r *Request, name string, modtime time.Time, content io.ReadSeeker) error {
+	if content == nil {
+		return errors.New("garden/net/http: nil content")
+	}
+	start, err := content.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return err
+	}
+	var buf [512]byte
+	n, err := io.ReadFull(content, buf[:])
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return err
+	}
+	if _, err := content.Seek(start, io.SeekStart); err != nil {
+		return err
+	}
+	contentType, err := detectSafeMediaType(name, buf[:n])
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	h.Set("Content-Type", contentType)
+	h.Set("X-Content-Type-Options", "nosniff")
+	stdhttp.ServeContent(w, r, name, modtime, content)
+	return nil
+}
+
 func serveSafeFile(w ResponseWriter, r *Request, f *gardenos.File) error {
 	info, err := f.Stat()
 	if err != nil {
@@ -443,33 +502,10 @@ func serveSafeFile(w ResponseWriter, r *Request, f *gardenos.File) error {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	sample := buf[:n]
 
-	sniffed, _, _ := mime.ParseMediaType(stdhttp.DetectContentType(sample))
-	sniffed = strings.ToLower(sniffed)
-	if activeMarkupTypes[sniffed] || hasActiveMarkupPrefix(sample) {
-		return fmt.Errorf("%w: detected active/markup content (%s)", ErrDisallowedMediaType, sniffed)
-	}
-
-	var extType string
-	if ext := filepath.Ext(info.Name()); ext != "" {
-		if mt, _, err := mime.ParseMediaType(mime.TypeByExtension(ext)); err == nil {
-			extType = strings.ToLower(mt)
-		}
-	}
-
-	contentType := extType
-	if contentType == "" {
-		contentType = sniffed
-	}
-	if !safeMediaTypes[contentType] {
-		return fmt.Errorf("%w: %q is not an allowed media type", ErrDisallowedMediaType, contentType)
-	}
-	// Reject mismatched non-generic sniffed content (e.g., PDF/ZIP renamed to .png).
-	if extType != "" && sniffed != "application/octet-stream" && sniffed != "text/plain" && sniffed != extType {
-		if !safeMediaTypes[sniffed] && sniffed != "application/ogg" {
-			return fmt.Errorf("%w: extension %q does not match sniffed content %q", ErrDisallowedMediaType, extType, sniffed)
-		}
+	contentType, err := detectSafeMediaType(info.Name(), buf[:n])
+	if err != nil {
+		return err
 	}
 
 	h := w.Header()
@@ -549,6 +585,10 @@ func SetSecureCookie(w ResponseWriter, c *Cookie) error {
 
 // FileServerFS returns a handler that serves files from fsys with
 // X-Content-Type-Options: nosniff and directory listing disabled.
+//
+// SECURITY: FileServerFS serves all file types (including HTML, SVG, and
+// JavaScript) and MUST only be used for trusted static asset bundles. For
+// untrusted or user-uploaded files, use ServeSafeFileFromRoot or ServeContent.
 func FileServerFS(fsys fs.FS) Handler {
 	base := stdhttp.FileServerFS(noListFS{fsys})
 	return HandlerFunc(func(w ResponseWriter, r *Request) {
@@ -558,6 +598,10 @@ func FileServerFS(fsys fs.FS) Handler {
 }
 
 // FileServerRoot returns a handler serving files strictly confined inside root.
+//
+// SECURITY: FileServerRoot serves all file types (including HTML, SVG, and
+// JavaScript) and MUST only be used for trusted static asset bundles. For
+// untrusted or user-uploaded files, use ServeSafeFileFromRoot or ServeContent.
 func FileServerRoot(root *gardenos.Root) Handler {
 	if root == nil {
 		panic("garden/net/http: nil os.Root")

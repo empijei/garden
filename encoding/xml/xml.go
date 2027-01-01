@@ -30,6 +30,7 @@ type (
 	StartElement = stdxml.StartElement
 	EndElement   = stdxml.EndElement
 	CharData     = stdxml.CharData
+	Token        = stdxml.Token
 	Encoder      = stdxml.Encoder
 )
 
@@ -38,6 +39,92 @@ var (
 	MarshalIndent = stdxml.MarshalIndent
 	NewEncoder    = stdxml.NewEncoder
 )
+
+// Decoder wraps *encoding/xml.Decoder with lazy size, depth, and
+// DOCTYPE/ENTITY validation so NewDecoder matches stdlib ergonomics while
+// deferring validation errors to the first decode/token call.
+type Decoder struct {
+	r           io.Reader
+	maxBytes    int64
+	maxDepth    int
+	initialized bool
+	initErr     error
+	inner       *stdxml.Decoder
+}
+
+func (d *Decoder) ensureInit() error {
+	if d.initialized {
+		return d.initErr
+	}
+	d.initialized = true
+	if d.r == nil {
+		d.initErr = errors.New("garden/encoding/xml: nil reader")
+		return d.initErr
+	}
+	if d.maxBytes <= 0 || d.maxDepth <= 0 {
+		d.initErr = errors.New("garden/encoding/xml: limits must be positive")
+		return d.initErr
+	}
+	data, err := io.ReadAll(io.LimitReader(d.r, d.maxBytes+1))
+	if err != nil {
+		d.initErr = err
+		return d.initErr
+	}
+	if int64(len(data)) > d.maxBytes {
+		d.initErr = fmt.Errorf("%w: exceeds %d bytes", ErrInputTooLarge, d.maxBytes)
+		return d.initErr
+	}
+	if err := validateXML(data, d.maxDepth); err != nil {
+		d.initErr = err
+		return d.initErr
+	}
+	dec := stdxml.NewDecoder(bytes.NewReader(data))
+	dec.Entity = map[string]string{}
+	d.inner = dec
+	return nil
+}
+
+func (d *Decoder) Decode(v any) error {
+	if err := d.ensureInit(); err != nil {
+		return err
+	}
+	return d.inner.Decode(v)
+}
+
+func (d *Decoder) DecodeElement(v any, start *StartElement) error {
+	if err := d.ensureInit(); err != nil {
+		return err
+	}
+	return d.inner.DecodeElement(v, start)
+}
+
+func (d *Decoder) Token() (Token, error) {
+	if err := d.ensureInit(); err != nil {
+		return nil, err
+	}
+	return d.inner.Token()
+}
+
+func (d *Decoder) RawToken() (Token, error) {
+	if err := d.ensureInit(); err != nil {
+		return nil, err
+	}
+	return d.inner.RawToken()
+}
+
+func (d *Decoder) Skip() error {
+	if err := d.ensureInit(); err != nil {
+		return err
+	}
+	return d.inner.Skip()
+}
+
+func (d *Decoder) InputOffset() int64 {
+	if d.inner == nil {
+		return 0
+	}
+	return d.inner.InputOffset()
+}
 
 // Unmarshal safely validates and decodes XML data into v using DefaultMaxBytes
 // and DefaultMaxDepth.
@@ -62,14 +149,19 @@ func UnmarshalWithLimits(data []byte, maxBytes int64, maxDepth int, v any) error
 	return dec.Decode(v)
 }
 
-// NewDecoder returns a validated XML decoder enforcing DefaultMaxBytes and DefaultMaxDepth.
-func NewDecoder(r io.Reader) (*stdxml.Decoder, error) {
-	return NewDecoderWithLimits(r, DefaultMaxBytes, DefaultMaxDepth)
+// NewDecoder returns a validated XML decoder enforcing DefaultMaxBytes and
+// DefaultMaxDepth. Validation errors (including a nil reader) are deferred
+// until the first Decode/Token call.
+func NewDecoder(r io.Reader) *Decoder {
+	return &Decoder{r: r, maxBytes: DefaultMaxBytes, maxDepth: DefaultMaxDepth}
 }
 
 // NewDecoderWithLimits reads at most maxBytes from r, checks for forbidden
 // directives and excessive nesting depth, and returns a hardened decoder.
-func NewDecoderWithLimits(r io.Reader, maxBytes int64, maxDepth int) (*stdxml.Decoder, error) {
+func NewDecoderWithLimits(r io.Reader, maxBytes int64, maxDepth int) (*Decoder, error) {
+	if r == nil {
+		return nil, errors.New("garden/encoding/xml: nil reader")
+	}
 	if maxBytes <= 0 || maxDepth <= 0 {
 		return nil, errors.New("garden/encoding/xml: limits must be positive")
 	}
@@ -85,7 +177,7 @@ func NewDecoderWithLimits(r io.Reader, maxBytes int64, maxDepth int) (*stdxml.De
 	}
 	dec := stdxml.NewDecoder(bytes.NewReader(data))
 	dec.Entity = map[string]string{}
-	return dec, nil
+	return &Decoder{inner: dec, initialized: true}, nil
 }
 
 func validateXML(data []byte, maxDepth int) error {

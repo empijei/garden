@@ -143,9 +143,9 @@ func findUser(ctx context.Context, db *sql.DB, id int64) {
 Install the tooling from the separate `cmd` module (requires Go 1.26+ for `golang.org/x/tools v0.54.0`; the root `garden` library targets Go 1.25+ with zero external dependencies):
 
 ```bash
-cd cmd
-go install ./gardenlint/cmd/gardenlint
-go install ./gardenmigrate/cmd/gardenmigrate
+go install github.com/empijei/garden/cmd/gardenlint/cmd/gardenlint@latest
+go install github.com/empijei/garden/cmd/gardenmigrate/cmd/gardenmigrate@latest
+go install github.com/empijei/garden/cmd/gardenreview/cmd/gardenreview@latest
 ```
 
 Then run the ratchet onboarding workflow (also packaged as an agent skill in [skills/garden-adopt/SKILL.md](skills/garden-adopt/SKILL.md)):

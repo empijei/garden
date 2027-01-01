@@ -110,10 +110,22 @@ func (l *byteLimitReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+type errReader struct{ err error }
+
+func (e errReader) Read([]byte) (int, error) { return 0, e.err }
+
 // NewDecoder returns a streaming strict Decoder with DisallowUnknownFields
 // enabled that enforces DefaultMaxBytes without reading the entire stream upfront.
-func NewDecoder(r io.Reader) (*Decoder, error) {
-	return NewDecoderWithLimit(r, DefaultMaxBytes)
+// If r is nil, the error is deferred until the first Decode call.
+func NewDecoder(r io.Reader) *Decoder {
+	if r == nil {
+		dec := stdjson.NewDecoder(errReader{err: errors.New("garden/encoding/json: nil reader")})
+		dec.DisallowUnknownFields()
+		return dec
+	}
+	dec := stdjson.NewDecoder(&byteLimitReader{r: r, remaining: DefaultMaxBytes})
+	dec.DisallowUnknownFields()
+	return dec
 }
 
 // NewDecoderWithLimit returns a streaming strict Decoder that returns

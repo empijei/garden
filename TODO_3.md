@@ -78,8 +78,8 @@ In `cmd/gardenlint/analyzer.go`:
 ## 4. Migration Tooling (`gardenmigrate`) & `ENDGAME_FANTASY.md` Governance
 
 ### 4.1 `cmd/go.mod` & `gardenmigrate`
-- [ ] **Go version alignment** (`cmd/go.mod`):
-  - `cmd/go.mod` remains on `go 1.26.0` because `golang.org/x/tools v0.54.0` requires Go 1.26 (documented in `SECURITY.md`; downgrade `x/tools` if Go 1.25 tooling support is needed).
+- [x] **Go version alignment** (`cmd/go.mod`):
+  - `cmd/go.mod` intentionally stays on `go 1.26.0` with `golang.org/x/tools v0.54.0` so tooling supports Go 1.26 and Go 1.27+ export data v5 (core library & `reporting/` remain Go 1.25+).
 - [x] **Expand `gardenmigrate rewrite` coverage** (`cmd/gardenmigrate/migrate.go`):
   - Expanded `migratableImports` to cover `database/sql`, `os/exec`, `regexp`, `os`, `net/url`, `html`, `html/template`, `text/template`, `fmt`, `flag`, `log/slog`, `encoding/{csv,json,xml}`, `compress/{gzip,zlib,flate}`, `mime/multipart`, `net/mail`, `net/http/pprof`, `path/filepath`, `crypto/rand`.
 - [x] **Fix `gardenmigrate burndown` blind spots** (`cmd/gardenmigrate/migrate.go`):
@@ -87,7 +87,7 @@ In `cmd/gardenlint/analyzer.go`:
 
 ### 4.2 Implement `ENDGAME_FANTASY.md` (Escape-Hatch Ratchet & LLM Guardrails)
 - [x] **Baseline / ratchet & diff-aware mode in `gardenlint`** (`cmd/gardenlint`):
-  - Supports `-baseline=.garden-baseline.json`, `-diff <git-ref>`, and safe-alternative diagnostic hints.
+  - Supports `-baseline=.garden-baseline.json`, `-git-diff <git-ref>`, and safe-alternative diagnostic hints.
 - [x] **Build `cmd/gardenreview`** (`cmd/gardenreview`):
   - Implemented PR/diff scanner emitting Markdown, GitHub Actions annotations, and SARIF 2.1.0, detecting baseline inflation and enforcing optional `// garden:audit <reason>` comments.
 - [x] **Ship LLM & coding-agent guardrails:**
