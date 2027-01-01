@@ -1,4 +1,4 @@
-/* garden docs — progressive enhancement (zero dependencies) */
+/* garden docs: progressive enhancement (zero dependencies) */
 (function () {
   "use strict";
 

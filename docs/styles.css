@@ -1,9 +1,11 @@
 /* ==========================================================================
-   garden — Editorial Botanical Documentation Stylesheet
+   garden: Editorial Botanical Documentation Stylesheet
    Harmonized with the sunlit watercolor illustrations in docs/assets/
    ========================================================================== */
 
 :root {
+  color-scheme: light dark;
+
   /* Surfaces */
   --bg: #fbf8f1;
   --bg-alt: #f4efe3;
@@ -64,6 +66,151 @@
   --shadow-sm: 0 1px 2px rgba(29, 44, 34, 0.05), 0 4px 12px rgba(29, 44, 34, 0.04);
   --shadow-md: 0 4px 16px rgba(29, 44, 34, 0.08), 0 12px 32px rgba(29, 44, 34, 0.06);
   --shadow-hero: 0 12px 40px rgba(29, 44, 34, 0.12), 0 2px 8px rgba(29, 44, 34, 0.06);
+}
+
+/* Dark Color Scheme (follows OS preference) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Surfaces */
+    --bg: #111814;
+    --bg-alt: #18221c;
+    --surface: #1d2821;
+    --surface-sage: #1a2c21;
+    --surface-sky: #162833;
+    --surface-amber: #2e2414;
+    --surface-danger: #2f1b18;
+
+    /* Ink & Borders */
+    --ink: #e8efe9;
+    --ink-soft: #c5d4c9;
+    --ink-muted: #93a89a;
+    --border: #2c3a31;
+    --border-strong: #3d4f43;
+
+    /* Brand & Accents */
+    --accent: #68c18b;
+    --accent-hover: #82d1a1;
+    --accent-soft: rgba(104, 193, 139, 0.16);
+    --sky: #72bce3;
+    --sky-soft: rgba(114, 188, 227, 0.14);
+    --ochre: #e8b05c;
+    --ochre-soft: rgba(232, 176, 92, 0.16);
+    --danger: #f08f7b;
+    --danger-border: #63342c;
+    --ok: #68c18b;
+    --ok-border: #2f5c41;
+
+    /* Code Blocks (deeper pine so they separate cleanly from dark cards) */
+    --code-bg: #0c120f;
+    --code-header: #141d18;
+    --code-border: #28362d;
+
+    /* Elevation */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.36), 0 12px 32px rgba(0, 0, 0, 0.28);
+    --shadow-hero: 0 12px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  }
+
+  body {
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(104, 193, 139, 0.12) 0%, transparent 42%),
+      radial-gradient(circle at 92% 4%, rgba(114, 188, 227, 0.1) 0%, transparent 38%);
+  }
+
+  code {
+    border-color: var(--border-strong);
+  }
+
+  .eyebrow {
+    border-color: rgba(104, 193, 139, 0.28);
+  }
+
+  .site-header {
+    background: rgba(17, 24, 20, 0.88);
+  }
+
+  .brand img {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  }
+
+  .pill-badge {
+    background: rgba(232, 176, 92, 0.18);
+  }
+
+  .action-pill.godoc {
+    border-color: rgba(114, 188, 227, 0.35);
+  }
+
+  .action-pill.godoc:hover,
+  .btn-sky:hover,
+  .mini-link.godoc:hover {
+    background: rgba(114, 188, 227, 0.22);
+    border-color: var(--sky);
+    color: #9ad2ef;
+  }
+
+  .skip-link,
+  .btn-primary,
+  .step-item::before,
+  .filter-pill.is-active,
+  .tab-btn[aria-selected="true"] {
+    color: #0e1712;
+  }
+
+  .btn-primary:hover {
+    color: #0e1712;
+    box-shadow: 0 4px 12px rgba(104, 193, 139, 0.28);
+  }
+
+  .section-alt {
+    background: rgba(24, 34, 28, 0.65);
+  }
+
+  .card-sage {
+    border-color: rgba(104, 193, 139, 0.25);
+  }
+
+  .card-sky {
+    border-color: rgba(114, 188, 227, 0.25);
+  }
+
+  .page-banner {
+    background: linear-gradient(180deg, rgba(26, 44, 33, 0.72) 0%, rgba(17, 24, 20, 0) 100%);
+  }
+
+  .code-card.is-bad {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  }
+
+  .code-card.is-good {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  }
+
+  tbody tr:hover {
+    background: rgba(104, 193, 139, 0.08);
+  }
+
+  .badge-tier1 { background: rgba(104, 193, 139, 0.16); color: #8fd9ac; border-color: rgba(104, 193, 139, 0.32); }
+  .badge-tier2 { background: rgba(114, 188, 227, 0.16); color: #92cde9; border-color: rgba(114, 188, 227, 0.32); }
+  .badge-tier3 { background: rgba(232, 176, 92, 0.16); color: #f0c27d; border-color: rgba(232, 176, 92, 0.32); }
+  .badge-tier4 { background: rgba(182, 148, 219, 0.16); color: #d3b8f0; border-color: rgba(182, 148, 219, 0.32); }
+  .badge-escape { background: rgba(240, 143, 123, 0.16); color: #f6b0a1; border-color: rgba(240, 143, 123, 0.34); }
+
+  .search-input:focus {
+    box-shadow: 0 0 0 3px rgba(104, 193, 139, 0.22);
+  }
+
+  .callout.godoc {
+    border-color: rgba(114, 188, 227, 0.28);
+  }
+
+  .callout.warning {
+    border-color: rgba(232, 176, 92, 0.32);
+  }
+
+  .footer-gopher {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  }
 }
 
 /* Reset & Base */
