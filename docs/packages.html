@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Packages &amp; Policy Matrix — garden</title>
+  <meta name="description" content="Complete searchable reference of all 32 hardened stdlib replacement packages, companion modules, escape-hatch subpackages, and 20 banned stdlib packages in garden." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/favicon.svg" alt="" width="30" height="30" />
+        <span>garden</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="index.html">Overview</a>
+        <a class="nav-link" href="philosophy.html">Philosophy</a>
+        <a class="nav-link" href="usage.html">Usage</a>
+        <a class="nav-link" href="adoption.html">Adoption</a>
+        <a class="nav-link" href="packages.html" aria-current="page">Packages</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="action-pill" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
+        </a>
+        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer" title="GoDoc on pkg.go.dev (not yet online — module pending publication)">
+          GoDoc
+          <span class="pill-badge">soon</span>
+        </a>
+      </div>
+
+      <button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" data-mobile-nav>
+      <div class="mobile-nav-links">
+        <a class="nav-link" href="index.html">Overview</a>
+        <a class="nav-link" href="philosophy.html">Philosophy</a>
+        <a class="nav-link" href="usage.html">Usage</a>
+        <a class="nav-link" href="adoption.html">Adoption</a>
+        <a class="nav-link" href="packages.html" aria-current="page">Packages</a>
+      </div>
+      <div class="mobile-nav-actions">
+        <a class="action-pill" href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        <a class="action-pill godoc" href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc <span class="pill-badge">soon</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-banner">
+      <div class="container">
+        <span class="eyebrow">Package &amp; Policy Reference</span>
+        <h1>All 32 Hardened Packages &amp; 20 Banned Imports</h1>
+        <p class="lead">
+          Complete matrix mirroring <code>ReplacedStdlib</code> and <code>BannedStdlib</code> in <code>cmd/gardenlint</code>, plus companion tooling and reporting modules.
+        </p>
+      </div>
+    </section>
+
+    <div class="container doc-layout">
+      <aside class="doc-toc" aria-label="On this page">
+        <div class="toc-title">On this page</div>
+        <ul class="toc-list">
+          <li><a href="#hardened-packages">Hardened Stdlib (32)</a></li>
+          <li><a href="#escape-hatches-list">Escape-Hatch Subpackages</a></li>
+          <li><a href="#companion-modules">Companion Modules</a></li>
+          <li><a href="#banned-stdlib">Banned Stdlib (20)</a></li>
+          <li><a href="#exemptions">Allowlist Exemptions</a></li>
+        </ul>
+      </aside>
+
+      <article class="doc-content">
+        <div class="callout godoc" style="margin-top: 0;">
+          <div class="callout-title">GoDoc Links Not Yet Online</div>
+          <p>
+            Each <strong>GoDoc</strong> link below points to its canonical <code>https://pkg.go.dev/github.com/empijei/garden/...</code> URL, which will go live once the module is published. Every <strong>GitHub</strong> link points directly to the current package directory. For offline browsing run <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code>.
+          </p>
+        </div>
+
+        <section id="hardened-packages">
+          <h2>Hardened Stdlib Replacements (32)</h2>
+
+          <div class="filter-bar" role="search" aria-label="Filter hardened packages">
+            <div class="filter-top">
+              <input class="search-input" type="search" data-pkg-search placeholder="Search packages, types, or threats (e.g. sql, xss, ssrf, tls, zip, slog)..." aria-label="Search packages" />
+              <span class="filter-count" data-pkg-count>Showing 32 of 32 packages</span>
+            </div>
+            <div class="filter-pills" role="group" aria-label="Filter by tier">
+              <button class="filter-pill is-active" type="button" data-tier-filter="all" aria-pressed="true">All Tiers (32)</button>
+              <button class="filter-pill" type="button" data-tier-filter="tier1" aria-pressed="false">Tier 1: Injection &amp; Web (8)</button>
+              <button class="filter-pill" type="button" data-tier-filter="tier2" aria-pressed="false">Tier 2: Crypto &amp; TLS (5)</button>
+              <button class="filter-pill" type="button" data-tier-filter="tier3" aria-pressed="false">Tier 3: Files, Archives &amp; Encoding (11)</button>
+              <button class="filter-pill" type="button" data-tier-filter="tier4" aria-pressed="false">Tier 4: Net, Parsing &amp; Logging (8)</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Package</th>
+                  <th>Tier</th>
+                  <th>Key Types &amp; Hardening Invariants</th>
+                  <th>Links</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- TIER 1 (8) -->
+                <tr data-pkg-row data-tier="tier1" data-search="database/sql trustedsql sqli injection safesql concat join legacyconversions uncheckedconversions">
+                  <td>
+                    <code>database/sql</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td><code>TrustedSQL</code> via <code>New(stringConstant)</code>, <code>Concat</code>, <code>Join</code>. Stops SQL injection at compile time; modeled on <code>safesql</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/database/sql" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/database/sql" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="os/exec trustedcommand commandcontext env injection waitdelay legacyconversions uncheckedconversions">
+                  <td>
+                    <code>os/exec</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Requires <code>context.Context</code>, constant <code>TrustedCommand</code>, safe minimal env (<code>SetEnv</code>), <code>TrustedPath</code> dir, and <code>DefaultWaitDelay</code> (5s).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/os/exec" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/os/exec" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="net/http xss csrf ssrf slowloris clickjacking securityheaders resourceisolation hostvalidation writehtml writetemplate writejson">
+                  <td><code>net/http</code></td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Typed writers (<code>WriteHTML</code>, <code>WriteTemplate</code>, <code>WriteJSON</code>, <code>WriteText</code>, <code>ServeSafeFile</code>), mandatory timeouts, SSRF-safe client, <code>SecurityHeaders</code> (Report-Only), <code>ResourceIsolation</code>, <code>HostValidation</code>, CSRF protection. No <code>DefaultServeMux</code>/<code>DefaultClient</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net/http" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net/http" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="net/http/httputil reverseproxy rewrite director ssrf">
+                  <td><code>net/http/httputil</code></td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Hardened <code>ReverseProxy</code> exposing only <code>Rewrite</code> (deprecated <code>Director</code> omitted) backed by garden's SSRF-safe transport.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net/http/httputil" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net/http/httputil" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="net/http/pprof profiling init side effects defaultservemux register">
+                  <td><code>net/http/pprof</code></td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Zero <code>init()</code> side effects—never attaches to <code>DefaultServeMux</code>. Mount explicitly via <code>pprof.Register(adminMux)</code> on an internal server.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net/http/pprof" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net/http/pprof" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="html escapestring unescapestring xss">
+                  <td><code>html</code></td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Re-exports safe HTML escaping helpers (<code>EscapeString</code>, <code>UnescapeString</code>).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/html" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/html" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="html/template trustedhtml trustedscript trustedstyle trustedtemplate xss nonce parsefs legacyconversions uncheckedconversions">
+                  <td>
+                    <code>html/template</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Sealed <code>TrustedHTML</code>, <code>TrustedScript</code>, <code>TrustedStyle</code>, <code>TrustedTemplate</code>; <code>HTMLEscape</code>, <code>HTMLConcat</code>, <code>ParseFS</code>, <code>ScriptTagWithNonce</code>, <code>ScriptSrcWithNonce</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/html/template" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/html/template" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier1" data-search="text/template ssti trustedtemplate parsefs legacyconversions uncheckedconversions">
+                  <td>
+                    <code>text/template</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier1">Tier 1</span></td>
+                  <td>Non-HTML <code>TrustedTemplate</code> (distinct from <code>html/template</code>) and <code>ParseFS</code> to prevent Server-Side Template Injection (SSTI).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/text/template" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/text/template" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- TIER 2 (5) -->
+                <tr data-pkg-row data-tier="tier2" data-search="crypto/tls tls 1.3 1.2 aead mitm downgrade insecureskipverify">
+                  <td><code>crypto/tls</code></td>
+                  <td><span class="badge badge-tier2">Tier 2</span></td>
+                  <td>TLS 1.3 by default (explicit opt-in TLS 1.2 floor with ECDHE AEAD suites only). <code>InsecureSkipVerify</code> and legacy protocol constants omitted.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/crypto/tls" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/crypto/tls" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier2" data-search="crypto/cipher aead aes gcm nonce reuse padding oracle cbc">
+                  <td><code>crypto/cipher</code></td>
+                  <td><span class="badge badge-tier2">Tier 2</span></td>
+                  <td>AEAD-only (<code>NewAESGCM</code>, <code>SealAESGCM</code>, <code>OpenAESGCM</code> with random prepended nonces). CBC/CFB/OFB/CTR/Stream omitted.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/crypto/cipher" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/crypto/cipher" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier2" data-search="crypto/rsa oaep pss 2048 3072 pkcs1">
+                  <td><code>crypto/rsa</code></td>
+                  <td><span class="badge badge-tier2">Tier 2</span></td>
+                  <td>Enforces <code>MinKeyBits = 2048</code> (<code>RecommendedKeyBits = 3072</code>), OAEP encryption, and PSS signatures with SHA-256+. PKCS#1 v1.5 omitted.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/crypto/rsa" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/crypto/rsa" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier2" data-search="crypto/x509 certificate verify md5 sha1 dsa signature">
+                  <td><code>crypto/x509</code></td>
+                  <td><span class="badge badge-tier2">Tier 2</span></td>
+                  <td>Rejects weak signature algorithms (MD5, SHA1, DSA) and RSA keys &lt; 2048 bits. Legacy RFC 1423 encrypted PEM helpers omitted.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/crypto/x509" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/crypto/x509" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier2" data-search="crypto/rand csprng random bytes int prime">
+                  <td><code>crypto/rand</code></td>
+                  <td><span class="badge badge-tier2">Tier 2</span></td>
+                  <td>Sole approved randomness package in <code>garden</code>; adds <code>Bytes(n)</code>, <code>Int</code>, and <code>Prime</code> helpers over stdlib CSPRNG.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/crypto/rand" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/crypto/rand" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- TIER 3 (11) -->
+                <tr data-pkg-row data-tier="tier3" data-search="os root trustedpath trustedenvvalue path traversal symlink toctou readfilelimit legacyconversions uncheckedconversions">
+                  <td>
+                    <code>os</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>Built around Go 1.25 <code>os.Root</code> confinement, <code>OpenTempRoot</code>, <code>ReadFileLimit</code>, compile-time <code>TrustedPath</code>/<code>TrustedEnvValue</code>, and restrictive default modes.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/os" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/os" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="path/filepath safereljoin walkroot traversal">
+                  <td><code>path/filepath</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>Provides <code>SafeRelJoin</code> and <code>WalkRoot</code> designed to pair with <code>garden/os.Root</code>; omits unsafe <code>Join</code> as a security boundary.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/path/filepath" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/path/filepath" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="archive/zip zip slip symlink bomb extracttoroot">
+                  <td><code>archive/zip</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td><code>ExtractToRoot</code> blocks Zip Slip, symlink/device escapes, and zip bombs by counting actual decompressed bytes.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/archive/zip" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/archive/zip" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="archive/tar path traversal symlink hardlink device bomb extracttoroot">
+                  <td><code>archive/tar</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td><code>ExtractToRoot</code> blocks path traversal, symlink/hardlink/device escapes, and decompression bombs.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/archive/tar" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/archive/tar" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="compress/gzip decompression bomb 64 mib limit">
+                  <td><code>compress/gzip</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>Mandatory decompression byte cap (<code>DefaultMaxDecompressedBytes = 64 MiB</code>) defending against gzip bombs.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/compress/gzip" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/compress/gzip" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="compress/flate decompression bomb 64 mib limit">
+                  <td><code>compress/flate</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td><code>LimitedReader</code> enforcing <code>DefaultMaxDecompressedBytes = 64 MiB</code> against raw deflate bombs.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/compress/flate" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/compress/flate" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="compress/zlib decompression bomb 64 mib limit">
+                  <td><code>compress/zlib</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>Mandatory decompression byte cap (<code>DefaultMaxDecompressedBytes = 64 MiB</code>) against zlib bombs.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/compress/zlib" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/compress/zlib" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="encoding/json size bound disallowunknownfields trailing token field smuggling">
+                  <td><code>encoding/json</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>10 MiB default cap, <code>DisallowUnknownFields</code> enabled by default, and trailing-token rejection (with explicit lenient opt-ins).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/encoding/json" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/encoding/json" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="encoding/xml billion laughs xxe doctype entity depth limit">
+                  <td><code>encoding/xml</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>4 MiB cap, nesting depth limit (128), empty <code>Entity</code> maps, and rejects <code>DOCTYPE</code>/<code>ENTITY</code> directives (Billion Laughs / XXE).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/encoding/xml" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/encoding/xml" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="encoding/csv formula injection neutralization size record limit">
+                  <td><code>encoding/csv</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>10 MiB / 100k record read caps and automatic spreadsheet formula neutralization (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, <code>\t</code>, <code>\r</code>) on write.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/encoding/csv" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/encoding/csv" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier3" data-search="mime/multipart upload dos part count byte limit">
+                  <td><code>mime/multipart</code></td>
+                  <td><span class="badge badge-tier3">Tier 3</span></td>
+                  <td>Enforces part-count and byte-size limits on multipart streams to prevent memory and disk exhaustion.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/mime/multipart" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/mime/multipart" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- TIER 4 (8) -->
+                <tr data-pkg-row data-tier="tier4" data-search="net safedialer ssrf controlcontext timeout loopback rfc1918 metadata">
+                  <td><code>net</code></td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td><code>SafeDialer</code> with mandatory dial timeout (10s default) and SSRF-blocking IP validation executed inside <code>ControlContext</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="net/url trustedurl trustedresourceurl javascript data scheme open redirect legacyconversions uncheckedconversions">
+                  <td>
+                    <code>net/url</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Distinct <code>TrustedURL</code> vs. <code>TrustedResourceURL</code>; <code>ParseHTTPS</code>, <code>ParseHTTPOrHTTPS</code>, <code>SanitizeRelativePath</code>, <code>ResourceWithPathSegments</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net/url" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net/url" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="net/mail crlf header injection message size cap">
+                  <td><code>net/mail</code></td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Rejects CR/LF and NUL header injection in email addresses and enforces <code>DefaultMaxMessageBytes</code> (10 MiB) on <code>ReadMessage</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net/mail" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net/mail" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="net/smtp tls ssrf crlf envelope injection">
+                  <td><code>net/smtp</code></td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Context-bound SSRF-safe dialing, mandatory TLS (1.3 default, 1.2 floor) before auth/transmission, and CRLF checks on envelope addresses.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/net/smtp" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/net/smtp" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="regexp trustedregex redos fromconstant fromliteral legacyconversions uncheckedconversions">
+                  <td>
+                    <code>regexp</code><br />
+                    <span class="badge badge-escape" style="margin-top: 4px;">+ conversion subpkgs</span>
+                  </td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Requires <code>TrustedRegex</code> via <code>FromConstant</code> or escaped <code>FromLiteral</code> to prevent dynamic regex compilation DoS.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/regexp" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/regexp" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="fmt format string injection printf sprintf fprintf errorf">
+                  <td><code>fmt</code></td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Requires compile-time <code>stringConstant</code> format strings on <code>Printf</code>, <code>Sprintf</code>, <code>Fprintf</code>, <code>Errorf</code>, <code>Appendf</code>, and <code>*scanf</code>.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/fmt" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/fmt" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="flag safestring safeenum utf8 control chars cli">
+                  <td><code>flag</code></td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Adds <code>SafeString</code> and <code>SafeEnum</code> rejecting invalid UTF-8, NUL bytes, ASCII control characters, and oversized values (4096 bytes default).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/flag" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/flag" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr data-pkg-row data-tier="tier4" data-search="log/slog sanitization ansi crlf log injection secret redaction">
+                  <td><code>log/slog</code></td>
+                  <td><span class="badge badge-tier4">Tier 4</span></td>
+                  <td>Sanitizes control characters and ANSI escape sequences (<code>NewSanitizingHandler</code>) and provides <code>Secret[T]</code> for automatic redaction across logs, <code>fmt</code>, and JSON.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/log/slog" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/log/slog" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p data-pkg-empty class="is-hidden" style="text-align: center; padding: 18px; color: var(--ink-muted);">
+            No packages match your current search or tier filter.
+          </p>
+        </section>
+
+        <section id="escape-hatches-list">
+          <h2>Escape-Hatch Subpackages</h2>
+          <p>
+            Seven packages ship paired <code>legacyconversions</code> (onboarding debt) and <code>uncheckedconversions</code> (audited runtime boundaries) subpackages, each wired through <code>internal/raw</code>:
+          </p>
+          <ul>
+            <li><code>database/sql</code> &mdash; <code>TrustedSQL</code></li>
+            <li><code>html/template</code> &mdash; <code>TrustedHTML</code>, <code>TrustedScript</code>, <code>TrustedStyle</code>, <code>TrustedTemplate</code></li>
+            <li><code>net/url</code> &mdash; <code>TrustedURL</code>, <code>TrustedResourceURL</code></li>
+            <li><code>os</code> &mdash; <code>TrustedPath</code>, <code>TrustedEnvValue</code></li>
+            <li><code>os/exec</code> &mdash; <code>TrustedCommand</code></li>
+            <li><code>regexp</code> &mdash; <code>TrustedRegex</code></li>
+            <li><code>text/template</code> &mdash; <code>TrustedTemplate</code></li>
+          </ul>
+        </section>
+
+        <section id="companion-modules">
+          <h2>Companion Tooling &amp; Reporting Modules</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Import Path</th>
+                  <th>Module</th>
+                  <th>Purpose</th>
+                  <th>Links</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>cmd/gardenlint</code></td>
+                  <td><span class="badge badge-module">garden/cmd</span></td>
+                  <td><code>go/analysis</code> linter policing imports, <code>~string</code> generic smuggling, raw <code>ResponseWriter</code> writes, and baselines.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/cmd/gardenlint" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/cmd/gardenlint" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cmd/gardenmigrate</code></td>
+                  <td><span class="badge badge-module">garden/cmd</span></td>
+                  <td>AST rewriter (<code>rewrite</code>) and escape-hatch inventory/ratchet snapshotter (<code>burndown</code>).</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/cmd/gardenmigrate" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/cmd/gardenmigrate" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>cmd/gardenreview</code></td>
+                  <td><span class="badge badge-module">garden/cmd</span></td>
+                  <td>PR/diff analyzer emitting Markdown, GitHub annotations, or SARIF; enforces <code>// garden:audit</code> comments and baseline integrity.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/cmd/gardenreview" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/cmd/gardenreview" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>reporting</code></td>
+                  <td><span class="badge badge-module">garden/reporting</span></td>
+                  <td>Zero-dependency W3C Reporting API v1 (<code>application/reports+json</code>) and legacy CSP report handler with <code>SlogSink</code>, <code>MemorySink</code>, and IP rate limiter.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/reporting" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>reporting/cmd/reporting-collector</code></td>
+                  <td><span class="badge badge-module">garden/reporting</span></td>
+                  <td>Standalone hardened HTTP collector binary for rolling out <code>SecurityHeaders</code> in Report-Only mode.</td>
+                  <td>
+                    <div class="link-group">
+                      <a class="mini-link" href="https://github.com/empijei/garden/tree/main/reporting/cmd/reporting-collector" target="_blank" rel="noopener noreferrer">GitHub</a>
+                      <a class="mini-link godoc" href="https://pkg.go.dev/github.com/empijei/garden/reporting/cmd/reporting-collector" target="_blank" rel="noopener noreferrer" title="GoDoc not yet online">GoDoc</a>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="banned-stdlib">
+          <h2>Banned Stdlib Packages (20)</h2>
+          <p>
+            <code>gardenlint</code> rejects direct imports of these 20 unsafe, obsolete, or bypass-prone packages with built-in remediation guidance:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Banned Package</th>
+                  <th>Remediation Guidance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>crypto/md5</code></td><td>use crypto/sha256, crypto/sha512, or crypto/sha3</td></tr>
+                <tr><td><code>crypto/sha1</code></td><td>use crypto/sha256, crypto/sha512, or crypto/sha3</td></tr>
+                <tr><td><code>crypto/des</code></td><td>use crypto/aes with garden/crypto/cipher AEAD</td></tr>
+                <tr><td><code>crypto/rc4</code></td><td>use crypto/aes with garden/crypto/cipher AEAD</td></tr>
+                <tr><td><code>crypto/dsa</code></td><td>use crypto/ed25519 or crypto/ecdsa</td></tr>
+                <tr><td><code>math/rand</code></td><td>use garden/crypto/rand for security-sensitive randomness</td></tr>
+                <tr><td><code>math/rand/v2</code></td><td>use garden/crypto/rand for security-sensitive randomness</td></tr>
+                <tr><td><code>encoding/gob</code></td><td>unsafe for untrusted input; use garden/encoding/json</td></tr>
+                <tr><td><code>net/http/cgi</code></td><td>unsafe RCE/env surface; do not use CGI</td></tr>
+                <tr><td><code>net/http/fcgi</code></td><td>unsafe FastCGI surface; use garden/net/http</td></tr>
+                <tr><td><code>net/rpc</code></td><td>uses encoding/gob by default; use garden/net/http with garden/encoding/json</td></tr>
+                <tr><td><code>io/ioutil</code></td><td>deprecated and bypasses garden/os confinement; use garden/os and io</td></tr>
+                <tr><td><code>syscall</code></td><td>bypasses garden/os, garden/os/exec, and garden/net confinement</td></tr>
+                <tr><td><code>C</code></td><td>cgo bypasses Go type safety and garden confinement</td></tr>
+                <tr><td><code>compress/bzip2</code></td><td>unbounded decompression; use garden/compress/gzip or wrap with io.LimitReader</td></tr>
+                <tr><td><code>compress/lzw</code></td><td>unbounded decompression; use garden/compress/gzip or wrap with io.LimitReader</td></tr>
+                <tr><td><code>plugin</code></td><td>unsupported dynamic code loading; banned by garden</td></tr>
+                <tr><td><code>unsafe</code></td><td>bypasses sealed type guarantees</td></tr>
+                <tr><td><code>reflect</code></td><td>may inspect/bypass sealed type fields; restrict to allowlisted packages</td></tr>
+                <tr><td><code>log</code></td><td>use garden/log/slog for structured, sanitized logging</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="exemptions">
+          <h2>Allowlist Exemptions (<code>-allow-stdlib</code>)</h2>
+          <p>
+            When a narrow adapter package genuinely requires an exempted stdlib import (such as <code>reflect</code> or a non-cryptographic PRNG), scope it tightly with <code>gardenlint -allow-stdlib</code> rather than disabling checks globally:
+          </p>
+          <div class="code-card">
+            <div class="code-header"><span class="code-header-label">shell</span></div>
+<pre><code><span class="tok-cm"># Global exemption:</span>
+gardenlint -allow-stdlib=math/rand/v2 ./...
+
+<span class="tok-cm"># Per-package exemption (preferred; supports /* prefix matching):</span>
+gardenlint -allow-stdlib=<span class="tok-str">"example.com/app/adapter=database/sql|reflect,example.com/app/sims/*=math/rand/v2"</span> ./...</code></pre>
+          </div>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="assets/favicon.svg" alt="" width="28" height="28" />
+            <span>garden</span>
+          </a>
+          <p>A hardened, zero-dependency replacement for the Go standard library targeting Go 1.25+.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="index.html">Overview</a></li>
+            <li><a href="philosophy.html">Philosophy &amp; Security Model</a></li>
+            <li><a href="usage.html">Usage Cookbook</a></li>
+            <li><a href="adoption.html">Adoption &amp; CLI Reference</a></li>
+            <li><a href="packages.html">Packages &amp; Policy Matrix</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Links</h4>
+          <ul>
+            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a href="https://pkg.go.dev/github.com/empijei/garden" target="_blank" rel="noopener noreferrer">GoDoc (not yet online)</a></li>
+            <li><a href="https://github.com/empijei/garden/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
+            <li><a href="https://github.com/empijei/garden/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Modules</h4>
+          <ul>
+            <li><a href="https://github.com/empijei/garden" target="_blank" rel="noopener noreferrer"><code>garden</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/cmd" target="_blank" rel="noopener noreferrer"><code>garden/cmd</code> (Go 1.26+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/reporting" target="_blank" rel="noopener noreferrer"><code>garden/reporting</code> (Go 1.25+)</a></li>
+            <li><a href="https://github.com/empijei/garden/tree/main/skills" target="_blank" rel="noopener noreferrer"><code>skills/</code> (Agent guides)</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Licensed under the <a href="https://github.com/empijei/garden/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a>.</span>
+        <span>Local docs tip: run <code>go doc github.com/empijei/garden/&lt;pkg&gt;</code> until <code>pkg.go.dev</code> is live.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
