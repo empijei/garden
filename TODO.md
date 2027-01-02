@@ -1,3 +1,7 @@
 - [ ] gardenmigrate should have a verbose flag that prints all the changes it would make
 - [ ] there should be some automation to usa updatelist to generate supportedpkg.go in gardenmigrate
 - [ ] add `go mod tidy` to the instructions before running gardenmigrate
+- [ ] gardenmigrate should apply some basic replacements: e.g. http.Redirect(w, r, "foo",...) should be automatically converted to use url.FromConstant, and if it's not a constant it should automatically introduce a legacyconversion. Same for all other entry points of this project. Every different legacy conversion package should get its own alias (e.g. legacyurl, legacytemplate etc.)
+  - [ ] Listen and Serve should be replaced with a server that applies only report-only security headers. Servers when performing a gardenmigrate should just use report-only behavior. A migration shouldn't break the products.
+- [ ] Emit a warning if SetCookie is used and suggest to move over to secure or osid cookies.
+- [ ] There should be an escape hatch to disable secure cookies for local testing.

@@ -583,6 +583,14 @@ func SetSecureCookie(w ResponseWriter, c *Cookie) error {
 	return nil
 }
 
+// SetCookie sets a cookie.
+//
+// Deprecated: Use SetSecureCookie or, better, SetOriginScopedCookie instead.
+func SetCookie(w ResponseWriter, c *Cookie) error {
+	stdhttp.SetCookie(w, c)
+	return nil
+}
+
 // FileServerFS returns a handler that serves files from fsys with
 // X-Content-Type-Options: nosniff and directory listing disabled.
 //
