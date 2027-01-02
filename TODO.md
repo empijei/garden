@@ -1,2 +1,3 @@
 - [ ] gardenmigrate should have a verbose flag that prints all the changes it would make
+- [ ] there should be some automation to usa updatelist to generate supportedpkg.go in gardenmigrate
 - [ ] add `go get github.com/empijei/garden` to the instructions before running gardenmigrate

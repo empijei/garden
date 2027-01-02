@@ -203,30 +203,13 @@ type sinkSpec struct {
 	legacyFunc string
 }
 
-var migratableImports = map[string]string{
-	"database/sql":   gardenPrefix + "database/sql",
-	"os/exec":        gardenPrefix + "os/exec",
-	"regexp":         gardenPrefix + "regexp",
-	"os":             gardenPrefix + "os",
-	"net/url":        gardenPrefix + "net/url",
-	"html":           gardenPrefix + "html",
-	"html/template":  gardenPrefix + "html/template",
-	"text/template":  gardenPrefix + "text/template",
-	"fmt":            gardenPrefix + "fmt",
-	"flag":           gardenPrefix + "flag",
-	"log/slog":       gardenPrefix + "log/slog",
-	"encoding/csv":   gardenPrefix + "encoding/csv",
-	"encoding/json":  gardenPrefix + "encoding/json",
-	"encoding/xml":   gardenPrefix + "encoding/xml",
-	"compress/gzip":  gardenPrefix + "compress/gzip",
-	"compress/zlib":  gardenPrefix + "compress/zlib",
-	"compress/flate": gardenPrefix + "compress/flate",
-	"mime/multipart": gardenPrefix + "mime/multipart",
-	"net/mail":       gardenPrefix + "net/mail",
-	"net/http/pprof": gardenPrefix + "net/http/pprof",
-	"path/filepath":  gardenPrefix + "path/filepath",
-	"crypto/rand":    gardenPrefix + "crypto/rand",
-}
+var migratableImports = func() map[string]string {
+	m := make(map[string]string, len(supportedPkgs))
+	for _, v := range supportedPkgs {
+		m[v] = gardenPrefix + v
+	}
+	return m
+}()
 
 // Rewrite migrates Go packages under dir from stdlib imports to garden
 // equivalents, wrapping compile-time string constants in safe constructors and
