@@ -134,6 +134,8 @@ func (t *Template) Parse(src TrustedTemplate) (*Template, error) {
 }
 
 // ParseFS parses templates from an embed.FS using compile-time constant patterns.
+//
+// TODO: this must also be a method.
 func ParseFS(fsys embed.FS, patterns ...stringConstant) (*Template, error) {
 	ps := make([]string, len(patterns))
 	for i, p := range patterns {
@@ -182,7 +184,7 @@ func (t *Template) Lookup(name string) *Template {
 // Render executes t with data and returns the buffered TrustedHTML output.
 // It converts garden sealed types to their html/template equivalents and
 // rejects any smuggled raw stdlib html/template.{HTML,JS,JSStr,CSS,URL,HTMLAttr,Srcset}.
-func (t *Template) Render(data any) (TrustedHTML, error) {
+func (t *Template) Execute(data any) (TrustedHTML, error) {
 	if t == nil || t.inner == nil {
 		return TrustedHTML{}, ErrNilTemplate
 	}
@@ -198,7 +200,7 @@ func (t *Template) Render(data any) (TrustedHTML, error) {
 }
 
 // RenderTemplate executes the named associated template with data.
-func (t *Template) RenderTemplate(name string, data any) (TrustedHTML, error) {
+func (t *Template) ExecuteTemplate(name string, data any) (TrustedHTML, error) {
 	if t == nil || t.inner == nil {
 		return TrustedHTML{}, ErrNilTemplate
 	}

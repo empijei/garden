@@ -1,0 +1,2 @@
+- [ ] gardenmigrate should have a verbose flag that prints all the changes it would make
+- [ ] add `go get github.com/empijei/garden` to the instructions before running gardenmigrate

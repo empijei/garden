@@ -188,7 +188,7 @@ func WriteTemplate(w ResponseWriter, status int, tmpl *template.Template, data a
 	if tmpl == nil {
 		return template.ErrNilTemplate
 	}
-	html, err := tmpl.Render(data)
+	html, err := tmpl.Execute(data)
 	if err != nil {
 		return err
 	}
@@ -201,7 +201,7 @@ func WriteNamedTemplate(w ResponseWriter, status int, tmpl *template.Template, n
 	if tmpl == nil {
 		return template.ErrNilTemplate
 	}
-	html, err := tmpl.RenderTemplate(name, data)
+	html, err := tmpl.ExecuteTemplate(name, data)
 	if err != nil {
 		return err
 	}
@@ -241,14 +241,14 @@ func WriteNoContent(w ResponseWriter, status int) {
 }
 
 var disallowedWriteMediaTypes = map[string]bool{
-	"text/html":              true,
-	"application/xhtml+xml":  true,
-	"image/svg+xml":          true,
-	"text/javascript":        true,
-	"application/javascript": true,
+	"text/html":                true,
+	"application/xhtml+xml":    true,
+	"image/svg+xml":            true,
+	"text/javascript":          true,
+	"application/javascript":   true,
 	"application/x-javascript": true,
-	"text/xml":               true,
-	"application/xml":        true,
+	"text/xml":                 true,
+	"application/xml":          true,
 }
 
 func validateNonActiveContentType(contentType string) (string, error) {
