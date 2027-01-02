@@ -1,8 +1,13 @@
 package main
 
 import (
-	"io/fs"
+	"bufio"
+	"bytes"
+	"log"
 	"os"
+	"os/exec"
+	"slices"
+	"strings"
 	"text/template"
 )
 
@@ -26,24 +31,42 @@ var supportedPkgs = []string{
 
 var tpl = template.Must(template.New("src").Parse(tplSrc))
 
-func main() {
-	var out []string
-	cur := os.DirFS(".")
-	fs.WalkDir(cur, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() {
-			return nil
-		}
-		if d.Name() == "." {
-			return nil
-		}
-		if blocklist[d.Name()] {
-			return fs.SkipDir
-		}
-		out = append(out, path)
-		return nil
+func isBlocked(path string) bool {
+	return slices.ContainsFunc(strings.Split(path, "/"), func(seg string) bool {
+		return blocklist[seg]
 	})
-	tpl.Execute(os.Stdout, out)
+}
+
+func main() {
+	modCmd := exec.Command("go", "list", "-m")
+	modCmd.Stderr = os.Stderr
+	modBytes, err := modCmd.Output()
+	if err != nil {
+		log.Fatalf("go list -m: %v", err)
+	}
+	prefix := strings.TrimSpace(string(modBytes)) + "/"
+
+	listCmd := exec.Command("go", "list", "./...")
+	listCmd.Stderr = os.Stderr
+	listBytes, err := listCmd.Output()
+	if err != nil {
+		log.Fatalf("go list ./...: %v", err)
+	}
+
+	var out []string
+	scanner := bufio.NewScanner(bytes.NewReader(listBytes))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		rel, ok := strings.CutPrefix(line, prefix)
+		if !ok || rel == "" || isBlocked(rel) {
+			continue
+		}
+		out = append(out, rel)
+	}
+	if err := scanner.Err(); err != nil {
+		log.Fatalf("reading go list output: %v", err)
+	}
+	if err := tpl.Execute(os.Stdout, out); err != nil {
+		log.Fatalf("executing template: %v", err)
+	}
 }
