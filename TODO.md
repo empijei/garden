@@ -5,3 +5,4 @@
   - [ ] Listen and Serve should be replaced with a server that applies only report-only security headers. Servers when performing a gardenmigrate should just use report-only behavior. A migration shouldn't break the products.
 - [ ] Emit a warning if SetCookie is used and suggest to move over to secure or osid cookies.
 - [ ] There should be an escape hatch to disable secure cookies for local testing.
+- [ ] We should find a way for the html/template package to correctly render trustedHTML when returned by a template function (e.g. sanitize). I would suggest wrapping func map when FuncMap is called, so that if a func returns a trusted HTML it gets converted to template.HTML.
