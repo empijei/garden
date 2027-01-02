@@ -188,7 +188,7 @@ func WriteTemplate(w ResponseWriter, status int, tmpl *template.Template, data a
 	if tmpl == nil {
 		return template.ErrNilTemplate
 	}
-	html, err := tmpl.Execute(data)
+	html, err := tmpl.Render(data)
 	if err != nil {
 		return err
 	}
@@ -201,7 +201,7 @@ func WriteNamedTemplate(w ResponseWriter, status int, tmpl *template.Template, n
 	if tmpl == nil {
 		return template.ErrNilTemplate
 	}
-	html, err := tmpl.ExecuteTemplate(name, data)
+	html, err := tmpl.RenderTemplate(name, data)
 	if err != nil {
 		return err
 	}

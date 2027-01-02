@@ -18,7 +18,7 @@ func TestXSSProtectionAndSealedTypes(t *testing.T) {
 		t.Fatalf("Parse: %v", err)
 	}
 
-	out, err := tmpl.Execute(struct {
+	out, err := tmpl.Render(struct {
 		Text string
 		Safe template.TrustedHTML
 		Link template.TrustedURL
@@ -28,7 +28,7 @@ func TestXSSProtectionAndSealedTypes(t *testing.T) {
 		Link: url.FromConstant(`https://example.com`),
 	})
 	if err != nil {
-		t.Fatalf("Execute: %v", err)
+		t.Fatalf("Render: %v", err)
 	}
 	got := out.String()
 	if strings.Contains(got, "<script>") {
@@ -42,10 +42,10 @@ func TestXSSProtectionAndSealedTypes(t *testing.T) {
 	}
 
 	// Smuggled stdlib escape types must be rejected at render time.
-	if _, err := tmpl.Execute(map[string]any{"Text": stdtmpl.HTML("<script>evil()</script>")}); err == nil {
+	if _, err := tmpl.Render(map[string]any{"Text": stdtmpl.HTML("<script>evil()</script>")}); err == nil {
 		t.Fatal("expected raw stdlib html/template.HTML in data to be rejected")
 	}
-	if _, err := tmpl.Execute(struct{ Bad stdtmpl.JS }{Bad: stdtmpl.JS("alert(1)")}); err == nil {
+	if _, err := tmpl.Render(struct{ Bad stdtmpl.JS }{Bad: stdtmpl.JS("alert(1)")}); err == nil {
 		t.Fatal("expected raw stdlib html/template.JS in struct to be rejected")
 	}
 
@@ -85,9 +85,9 @@ func TestConvertDataNestedEmbeddedAndMethods(t *testing.T) {
 	type outer struct {
 		Inner inner
 	}
-	out, err := nestedTmpl.Execute(outer{Inner: inner{Safe: template.HTMLFromConstant(`<em>ok</em>`)}})
+	out, err := nestedTmpl.Render(outer{Inner: inner{Safe: template.HTMLFromConstant(`<em>ok</em>`)}})
 	if err != nil {
-		t.Fatalf("Execute nested: %v", err)
+		t.Fatalf("Render nested: %v", err)
 	}
 	if !strings.Contains(out.String(), "<em>ok</em>") {
 		t.Fatalf("nested TrustedHTML was escaped or dropped: %s", out.String())
@@ -102,12 +102,12 @@ func TestConvertDataNestedEmbeddedAndMethods(t *testing.T) {
 		Items []template.TrustedHTML
 		Map   map[string]template.TrustedHTML
 	}
-	out, err = collTmpl.Execute(coll{
+	out, err = collTmpl.Render(coll{
 		Items: []template.TrustedHTML{template.HTMLFromConstant("<b>a</b>")},
 		Map:   map[string]template.TrustedHTML{"k": template.HTMLFromConstant("<i>b</i>")},
 	})
 	if err != nil {
-		t.Fatalf("Execute coll: %v", err)
+		t.Fatalf("Render coll: %v", err)
 	}
 	if got := out.String(); !strings.Contains(got, "<b>a</b>") || !strings.Contains(got, "<i>b</i>") {
 		t.Fatalf("slice/map TrustedHTML not preserved: %s", got)
@@ -122,12 +122,12 @@ func TestConvertDataNestedEmbeddedAndMethods(t *testing.T) {
 		embeddedSafe
 		Extra string
 	}
-	out, err = embTmpl.Execute(embOuter{
+	out, err = embTmpl.Render(embOuter{
 		embeddedSafe: embeddedSafe{Banner: template.HTMLFromConstant("<strong>hi</strong>"), Label: "lbl"},
 		Extra:        "ex",
 	})
 	if err != nil {
-		t.Fatalf("Execute embedded: %v", err)
+		t.Fatalf("Render embedded: %v", err)
 	}
 	if got := out.String(); got != "<strong>hi</strong>-lbl-ex" {
 		t.Fatalf("embedded render = %q", got)
@@ -138,9 +138,9 @@ func TestConvertDataNestedEmbeddedAndMethods(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	out, err = methodTmpl.Execute(helperModel{Name: "gopher"})
+	out, err = methodTmpl.Render(helperModel{Name: "gopher"})
 	if err != nil {
-		t.Fatalf("Execute method: %v", err)
+		t.Fatalf("Render method: %v", err)
 	}
 	if out.String() != "GOPHER" {
 		t.Fatalf("method render = %q, want GOPHER", out.String())

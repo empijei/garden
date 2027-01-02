@@ -10,6 +10,8 @@ import (
 	"fmt"
 	stdhtml "html"
 	stdtmpl "html/template"
+	"io"
+	"net/http"
 	"reflect"
 	"strings"
 
@@ -182,9 +184,10 @@ func (t *Template) Lookup(name string) *Template {
 }
 
 // Render executes t with data and returns the buffered TrustedHTML output.
+//
 // It converts garden sealed types to their html/template equivalents and
 // rejects any smuggled raw stdlib html/template.{HTML,JS,JSStr,CSS,URL,HTMLAttr,Srcset}.
-func (t *Template) Execute(data any) (TrustedHTML, error) {
+func (t *Template) Render(data any) (TrustedHTML, error) {
 	if t == nil || t.inner == nil {
 		return TrustedHTML{}, ErrNilTemplate
 	}
@@ -200,7 +203,10 @@ func (t *Template) Execute(data any) (TrustedHTML, error) {
 }
 
 // RenderTemplate executes the named associated template with data.
-func (t *Template) ExecuteTemplate(name string, data any) (TrustedHTML, error) {
+//
+// It converts garden sealed types to their html/template equivalents and
+// rejects any smuggled raw stdlib html/template.{HTML,JS,JSStr,CSS,URL,HTMLAttr,Srcset}.
+func (t *Template) RenderTemplate(name string, data any) (TrustedHTML, error) {
 	if t == nil || t.inner == nil {
 		return TrustedHTML{}, ErrNilTemplate
 	}
@@ -213,6 +219,56 @@ func (t *Template) ExecuteTemplate(name string, data any) (TrustedHTML, error) {
 		return TrustedHTML{}, err
 	}
 	return TrustedHTML{s: buf.String()}, nil
+}
+
+func setHeaders(wr io.Writer) {
+	hwr, ok := wr.(http.ResponseWriter)
+	if !ok {
+		return
+	}
+	h := hwr.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("X-Content-Type-Options", "nosniff")
+}
+
+// Execute executes t with data.
+//
+// It converts garden sealed types to their html/template equivalents and
+// rejects any smuggled raw stdlib html/template.{HTML,JS,JSStr,CSS,URL,HTMLAttr,Srcset}.
+// TODO: write tests for this.
+func (t *Template) Execute(wr io.Writer, data any) error {
+	if t == nil || t.inner == nil {
+		return ErrNilTemplate
+	}
+	sanitized, _, err := convertData(data, map[uintptr]bool{})
+	if err != nil {
+		return err
+	}
+	setHeaders(wr)
+	if err := t.inner.Execute(wr, sanitized); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ExecuteTemplate executes the named associated template with data.
+//
+// It converts garden sealed types to their html/template equivalents and
+// rejects any smuggled raw stdlib html/template.{HTML,JS,JSStr,CSS,URL,HTMLAttr,Srcset}.
+// TODO: write tests for this.
+func (t *Template) ExecuteTemplate(wr io.Writer, name string, data any) error {
+	if t == nil || t.inner == nil {
+		return ErrNilTemplate
+	}
+	sanitized, _, err := convertData(data, map[uintptr]bool{})
+	if err != nil {
+		return err
+	}
+	setHeaders(wr)
+	if err := t.inner.ExecuteTemplate(wr, name, sanitized); err != nil {
+		return err
+	}
+	return nil
 }
 
 func isForbiddenStdlibEscapeType(v any) bool {
