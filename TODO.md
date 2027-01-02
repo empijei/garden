@@ -1,0 +1,1 @@
+- [ ] Find a way to integrate gardenlint with golangci-lint-v2

@@ -3,14 +3,11 @@
 package gardenmigrate
 
 var supportedPkgs = []string{
-	"archive",
 	"archive/tar",
 	"archive/zip",
-	"compress",
 	"compress/flate",
 	"compress/gzip",
 	"compress/zlib",
-	"crypto",
 	"crypto/cipher",
 	"crypto/rand",
 	"crypto/rsa",

@@ -255,6 +255,12 @@ func TestSupportedPkgsUpToDate(t *testing.T) {
 	if string(out) != string(want) {
 		t.Fatalf("supportedpkg.go is out of date; run `cd tools && go generate ./gardenmigrate`\n--- got ---\n%s\n--- want ---\n%s", out, want)
 	}
+	content := string(want)
+	for _, excluded := range []string{`"archive"`, `"compress"`, `"crypto"`, `"database"`, `"encoding"`, `"log"`, `"mime"`, `"path"`, `"text"`} {
+		if strings.Contains(content, "\t"+excluded+",") {
+			t.Errorf("supportedpkg.go should not include non-importable directory %s", excluded)
+		}
+	}
 }
 
 func TestRewriteHTTPTLSTemplateAndWarnings(t *testing.T) {

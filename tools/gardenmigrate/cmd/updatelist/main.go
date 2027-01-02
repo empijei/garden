@@ -54,7 +54,7 @@ func main() {
 	}
 	prefix := strings.TrimSpace(string(modBytes)) + "/"
 
-	listCmd := exec.Command("go", "list", "./...")
+	listCmd := exec.Command("go", "list", "-f", "{{if .GoFiles}}{{.ImportPath}}{{end}}", "./...")
 	listCmd.Dir = *root
 	listCmd.Stderr = os.Stderr
 	listBytes, err := listCmd.Output()
