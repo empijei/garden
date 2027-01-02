@@ -111,6 +111,8 @@ type FuncMap = stdtmpl.FuncMap
 
 // Template wraps *html/template.Template without exposing raw-string Parse or
 // unbuffered Execute methods.
+//
+// TODO: this is missing a lot of methods fromt html/template. Implement them.
 type Template struct {
 	inner *stdtmpl.Template
 }
@@ -136,8 +138,19 @@ func (t *Template) Parse(src TrustedTemplate) (*Template, error) {
 }
 
 // ParseFS parses templates from an embed.FS using compile-time constant patterns.
-//
-// TODO: this must also be a method.
+func (t *Template) ParseFS(fsys embed.FS, patterns ...stringConstant) (*Template, error) {
+	ps := make([]string, len(patterns))
+	for i, p := range patterns {
+		ps[i] = string(p)
+	}
+	parsed, err := t.inner.ParseFS(fsys, ps...)
+	if err != nil {
+		return nil, err
+	}
+	return &Template{inner: parsed}, nil
+}
+
+// ParseFS parses templates from an embed.FS using compile-time constant patterns.
 func ParseFS(fsys embed.FS, patterns ...stringConstant) (*Template, error) {
 	ps := make([]string, len(patterns))
 	for i, p := range patterns {
