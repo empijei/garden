@@ -7,9 +7,14 @@ import (
 	"os"
 
 	"github.com/empijei/garden/tools/gardenreview"
+	"github.com/empijei/garden/tools/internal/version"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println(version.String())
+		return
+	}
 	var (
 		gitRange      = flag.String("range", "", "git diff range (e.g. origin/main...HEAD); if empty and -diff-file is empty, reads stdin")
 		diffFile      = flag.String("diff-file", "", "path to unified diff file")

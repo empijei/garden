@@ -6,14 +6,17 @@ import (
 	"os"
 
 	"github.com/empijei/garden/tools/gardenmigrate"
+	"github.com/empijei/garden/tools/internal/version"
 )
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: gardenmigrate <rewrite|burndown> [flags] <dir>")
+		fmt.Fprintln(os.Stderr, "usage: gardenmigrate <rewrite|burndown|version> [flags] <dir>")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
+	case "version":
+		fmt.Println(version.String())
 	case "burndown":
 		fs := flag.NewFlagSet("burndown", flag.ExitOnError)
 		asJSON := fs.Bool("json", false, "output JSON report")
@@ -84,7 +87,7 @@ func main() {
 			}
 		}
 	default:
-		fmt.Fprintf(os.Stderr, "unknown subcommand %q (expected rewrite or burndown)\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, "unknown subcommand %q (expected rewrite, burndown, or version)\n", os.Args[1])
 		os.Exit(2)
 	}
 }

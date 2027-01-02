@@ -4,16 +4,22 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/empijei/garden/tools/internal/version"
 	"github.com/empijei/garden/tools/reporting"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println(version.String())
+		return
+	}
 	var (
 		addr           = flag.String("addr", "127.0.0.1:8088", "listen address")
 		allowedOrigins = flag.String("allowed-origins", "", "comma-separated CORS allowed origins")
