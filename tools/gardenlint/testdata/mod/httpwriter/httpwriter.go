@@ -63,5 +63,6 @@ func GoodWrites(w http.ResponseWriter, r *http.Request) {
 	http.Error(w, "nope", http.StatusBadRequest)
 	http.Redirect(w, r, url.FromConstant("/home"), http.StatusFound)
 	_ = http.SetOriginScopedCookie(w, &http.Cookie{Name: "__Host-sid", Value: "abc", Path: "/"})
+	_ = http.SetCookie(w, &http.Cookie{Name: "sid", Value: "abc"}) // want `SetCookie does not enforce Secure/HttpOnly/SameSite attributes; prefer SetSecureCookie or SetOriginScopedCookie \(OSID\)`
 	_ = http.SetSecureCookie(w, &http.Cookie{Name: "sid", Value: "abc", Domain: "example.com"}) // want `SetSecureCookie with non-empty Domain "example.com" shares cookies across subdomains`
 }

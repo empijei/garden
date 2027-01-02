@@ -114,9 +114,10 @@ go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest<
 
             <li class="step-item">
               <h3>Rewrite imports</h3>
-              <p>Preview, then apply. Constants are wrapped safely; dynamic strings go into <code>legacyconversions</code>:</p>
+              <p>Preview and apply, then tidy dependencies. Constants are wrapped safely; dynamic strings go into <code>legacyconversions</code>:</p>
 <pre><code>gardenmigrate rewrite .
-gardenmigrate rewrite -write .</code></pre>
+gardenmigrate rewrite -write .
+go mod tidy</code></pre>
               <p>Fix remaining manual items:</p>
               <ul>
                 <li>Replace <code>http.DefaultServeMux</code>, <code>http.DefaultClient</code>, and <code>http.ListenAndServe</code> with <code>NewServeMux()</code>, <code>NewClient()</code>, and <code>NewServer(addr, handler)</code>.</li>

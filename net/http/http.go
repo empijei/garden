@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	gardenrand "github.com/empijei/garden/crypto/rand"
@@ -564,6 +565,15 @@ func RedirectAllowlistedHost(w ResponseWriter, r *Request, rawURL string, allowe
 	return fmt.Errorf("garden/net/http: redirect host %q is not allowlisted", rest)
 }
 
+var unsafeDisableSecureCookies atomic.Bool
+
+// UnsafeDisableSecureCookiesForTesting disables the automatic Secure=true
+// enforcement in SetSecureCookie and SetOriginScopedCookie for local HTTP
+// testing. It MUST NOT be enabled in production.
+func UnsafeDisableSecureCookiesForTesting(disable bool) {
+	unsafeDisableSecureCookies.Store(disable)
+}
+
 // SetSecureCookie sets a cookie enforcing Secure and HttpOnly attributes and
 // defaulting SameSite to Lax.
 func SetSecureCookie(w ResponseWriter, c *Cookie) error {
@@ -574,7 +584,7 @@ func SetSecureCookie(w ResponseWriter, c *Cookie) error {
 		return errors.New("garden/net/http: empty cookie name")
 	}
 	clone := *c
-	clone.Secure = true
+	clone.Secure = !unsafeDisableSecureCookies.Load()
 	clone.HttpOnly = true
 	if clone.SameSite == 0 || clone.SameSite == SameSiteDefaultMode {
 		clone.SameSite = SameSiteLaxMode
@@ -1170,6 +1180,25 @@ func NewServer(addr string, handler Handler) *Server {
 // Fetch Metadata CSRF/Resource Isolation rejection.
 func NewAPIServer(addr string, handler Handler) *Server {
 	return NewServerWithOptions(addr, handler, WithoutSecurityHeaders(), WithoutResourceIsolation(), WithoutCrossOriginProtection())
+}
+
+// NewReportOnlyServer constructs a Server suited for incremental migration:
+// SecurityHeaders and ResourceIsolation run in Report-Only mode, enforcing-only
+// headers without Report-Only equivalents are disabled, and CrossOriginProtection
+// is omitted so existing behavior is not broken while migrating.
+func NewReportOnlyServer(addr string, handler Handler) *Server {
+	sec := NewSecurityHeaders()
+	sec.SetReportOnly(true)
+	sec.DisableCORP()
+	sec.DisableHSTS()
+	sec.DisableFrameOptions()
+	sec.DisableReferrerPolicy()
+	sec.DisablePermissionsPolicy()
+
+	ri := NewResourceIsolation()
+	ri.SetReportOnly(true)
+
+	return NewServerWithOptions(addr, handler, WithSecurityHeaders(sec), WithResourceIsolation(ri), WithoutCrossOriginProtection())
 }
 
 // NewServerWithOptions constructs a hardened Server bound to addr with custom

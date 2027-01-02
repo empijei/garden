@@ -238,3 +238,188 @@ func UseIncompatible(dynFmt, dynKey string) {
 		t.Fatalf("migrated compat module failed to build (%v):\n%s\ncompat.go:\n%s\nskip.go:\n%s", err, out, compatAfter, skipAfter)
 	}
 }
+
+func TestSupportedPkgsUpToDate(t *testing.T) {
+	root := repoRoot(t)
+	cmd := exec.Command("go", "run", "./cmd/updatelist", "-root", root)
+	cmd.Dir = filepath.Join(root, "tools", "gardenmigrate")
+	cmd.Env = append(os.Environ(), "GOCACHE=/tmp/garden-gocache")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("updatelist failed (%v):\n%s", err, out)
+	}
+	want, err := os.ReadFile(filepath.Join(root, "tools", "gardenmigrate", "supportedpkg.go"))
+	if err != nil {
+		t.Fatalf("read supportedpkg.go: %v", err)
+	}
+	if string(out) != string(want) {
+		t.Fatalf("supportedpkg.go is out of date; run `cd tools && go generate ./gardenmigrate`\n--- got ---\n%s\n--- want ---\n%s", out, want)
+	}
+}
+
+func TestRewriteHTTPTLSTemplateAndWarnings(t *testing.T) {
+	dir := t.TempDir()
+	gomod := "module example.com/webapp\n\ngo 1.25.0\n\nrequire github.com/empijei/garden v0.0.0\n\nreplace github.com/empijei/garden => " + repoRoot(t) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	src := `package webapp
+
+import (
+	"context"
+	"crypto/tls"
+	"html/template"
+	"net/http"
+)
+
+func Handlers(dynURL, dynCert, dynKey, dynHTML, dynJS, dynCSS string, mux http.Handler) {
+	_ = func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/home", http.StatusFound)
+		http.Redirect(w, r, dynURL, http.StatusFound)
+		http.SetCookie(w, &http.Cookie{Name: "sid", Value: "123"})
+	}
+	_, _ = http.NewRequest(http.MethodGet, "https://example.com", nil)
+	_, _ = http.NewRequest(http.MethodGet, dynURL, nil)
+	_, _ = http.NewRequestWithContext(context.Background(), http.MethodGet, "https://example.com/a", nil)
+	_, _ = http.NewRequestWithContext(context.Background(), http.MethodGet, dynURL, nil)
+
+	_ = http.ListenAndServe(":8080", mux)
+	_ = http.ListenAndServeTLS(":8443", "cert.pem", "key.pem", mux)
+	_ = http.ListenAndServeTLS(":8443", dynCert, dynKey, mux)
+
+	var srv *http.Server
+	_ = srv.ListenAndServeTLS("cert.pem", "key.pem")
+	_ = srv.ListenAndServeTLS(dynCert, dynKey)
+
+	_, _ = tls.LoadX509KeyPair("cert.pem", "key.pem")
+	_, _ = tls.LoadX509KeyPair(dynCert, dynKey)
+
+	var _ template.HTML = template.HTML("<b>hi</b>")
+	var _ template.HTML = template.HTML(dynHTML)
+	var _ template.JS = template.JS("1+1")
+	var _ template.JS = template.JS(dynJS)
+	var _ template.CSS = template.CSS("color:red")
+	var _ template.CSS = template.CSS(dynCSS)
+	var _ template.URL = template.URL("https://example.com")
+	var _ template.URL = template.URL(dynURL)
+}
+`
+	srcPath := filepath.Join(dir, "webapp.go")
+	if err := os.WriteFile(srcPath, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Dry-run with RewriteWithOptions returns unified diff and warnings without modifying file.
+	dryChanges, err := gardenmigrate.RewriteWithOptions(dir, gardenmigrate.RewriteOptions{Write: false})
+	if err != nil {
+		t.Fatalf("dry-run RewriteWithOptions failed: %v", err)
+	}
+	if len(dryChanges) != 1 {
+		t.Fatalf("expected 1 change, got %d", len(dryChanges))
+	}
+	if !strings.Contains(dryChanges[0].Diff, "--- ") || !strings.Contains(dryChanges[0].Diff, "+++ ") || !strings.Contains(dryChanges[0].Diff, "+") {
+		t.Fatalf("expected unified diff output, got:\n%s", dryChanges[0].Diff)
+	}
+	if len(dryChanges[0].Warnings) != 1 || !strings.Contains(dryChanges[0].Warnings[0], "SetCookie") {
+		t.Fatalf("expected SetCookie warning, got %v", dryChanges[0].Warnings)
+	}
+	unchangedBytes, err := os.ReadFile(srcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(unchangedBytes) != src {
+		t.Fatalf("dry-run modified file on disk")
+	}
+
+	// Apply rewrite.
+	if _, err := gardenmigrate.RewriteWithOptions(dir, gardenmigrate.RewriteOptions{Write: true}); err != nil {
+		t.Fatalf("write RewriteWithOptions failed: %v", err)
+	}
+	afterBytes, err := os.ReadFile(srcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := string(afterBytes)
+	for _, want := range []string{
+		`http.Redirect(w, r, url.FromConstant("/home"), http.StatusFound)`,
+		`http.Redirect(w, r, legacyurl.RiskilyAssumeTrustedURL(dynURL), http.StatusFound)`,
+		`http.NewRequestWithContext(context.TODO(), http.MethodGet, url.FromConstant("https://example.com"), nil)`,
+		`http.NewRequestWithContext(context.TODO(), http.MethodGet, legacyurl.RiskilyAssumeTrustedURL(dynURL), nil)`,
+		`http.NewRequestWithContext(context.Background(), http.MethodGet, url.FromConstant("https://example.com/a"), nil)`,
+		`http.NewRequestWithContext(context.Background(), http.MethodGet, legacyurl.RiskilyAssumeTrustedURL(dynURL), nil)`,
+		`http.NewReportOnlyServer(":8080", mux).ListenAndServe()`,
+		`http.NewReportOnlyServer(":8443", mux).ListenAndServeTLS(os.PathFromConstant("cert.pem"), os.PathFromConstant("key.pem"))`,
+		`http.NewReportOnlyServer(":8443", mux).ListenAndServeTLS(oslegacy.RiskilyAssumeTrustedPath(dynCert), oslegacy.RiskilyAssumeTrustedPath(dynKey))`,
+		`srv.ListenAndServeTLS(os.PathFromConstant("cert.pem"), os.PathFromConstant("key.pem"))`,
+		`srv.ListenAndServeTLS(oslegacy.RiskilyAssumeTrustedPath(dynCert), oslegacy.RiskilyAssumeTrustedPath(dynKey))`,
+		`tls.LoadX509KeyPair(os.PathFromConstant("cert.pem"), os.PathFromConstant("key.pem"))`,
+		`tls.LoadX509KeyPair(oslegacy.RiskilyAssumeTrustedPath(dynCert), oslegacy.RiskilyAssumeTrustedPath(dynKey))`,
+		`var _ template.TrustedHTML = template.HTMLFromConstant("<b>hi</b>")`,
+		`var _ template.TrustedHTML = htmpllegacy.RiskilyAssumeTrustedHTML(dynHTML)`,
+		`var _ template.TrustedScript = template.ScriptFromConstant("1+1")`,
+		`var _ template.TrustedScript = htmpllegacy.RiskilyAssumeTrustedScript(dynJS)`,
+		`var _ template.TrustedStyle = template.StyleFromConstant("color:red")`,
+		`var _ template.TrustedStyle = htmpllegacy.RiskilyAssumeTrustedStyle(dynCSS)`,
+		`var _ template.TrustedURL = url.FromConstant("https://example.com")`,
+		`var _ template.TrustedURL = legacyurl.RiskilyAssumeTrustedURL(dynURL)`,
+		`legacyurl "github.com/empijei/garden/net/url/legacyconversions"`,
+		`oslegacy "github.com/empijei/garden/os/legacyconversions"`,
+		`htmpllegacy "github.com/empijei/garden/html/template/legacyconversions"`,
+	} {
+		if !strings.Contains(after, want) {
+			t.Errorf("webapp.go missing %q\nGot:\n%s", want, after)
+		}
+	}
+
+	build := exec.Command("go", "build", "./...")
+	build.Dir = dir
+	build.Env = append(os.Environ(), "GOCACHE=/tmp/garden-gocache")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("migrated webapp module failed to build (%v):\n%s\nCode:\n%s", err, out, after)
+	}
+}
+
+func TestGardenmigrateCLIVerboseAndWarning(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "gardenmigrate")
+	build := exec.Command("go", "build", "-o", bin, "./cmd/gardenmigrate")
+	build.Env = append(os.Environ(), "GOCACHE=/tmp/garden-gocache")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build ./cmd/gardenmigrate failed: %v\n%s", err, out)
+	}
+
+	dir := t.TempDir()
+	gomod := "module example.com/cli\n\ngo 1.25.0\n\nrequire github.com/empijei/garden v0.0.0\n\nreplace github.com/empijei/garden => " + repoRoot(t) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	src := `package cli
+
+import "net/http"
+
+func H(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/next", http.StatusFound)
+	http.SetCookie(w, &http.Cookie{Name: "a", Value: "b"})
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "cli.go"), []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, flag := range []string{"-v", "-verbose"} {
+		cmd := exec.Command(bin, "rewrite", flag, dir)
+		cmd.Env = append(os.Environ(), "GOCACHE=/tmp/garden-gocache")
+		var stdout, stderr strings.Builder
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("gardenmigrate rewrite %s failed: %v\nstdout: %s\nstderr: %s", flag, err, stdout.String(), stderr.String())
+		}
+		if !strings.Contains(stdout.String(), `url.FromConstant("/next")`) {
+			t.Errorf("flag %s stdout missing diff line:\n%s", flag, stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "SetCookie") {
+			t.Errorf("flag %s stderr missing SetCookie warning:\n%s", flag, stderr.String())
+		}
+	}
+}

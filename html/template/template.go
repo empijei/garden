@@ -122,10 +122,137 @@ func New(name stringConstant) *Template {
 	return &Template{inner: stdtmpl.New(string(name))}
 }
 
-// Funcs registers template functions on t.
+// Funcs registers template functions on t, wrapping functions that return
+// garden sealed types so html/template renders them without double-escaping.
 func (t *Template) Funcs(funcMap FuncMap) *Template {
-	t.inner.Funcs(funcMap)
+	t.inner.Funcs(wrapFuncMap(funcMap))
 	return t
+}
+
+var (
+	anyType                 = reflect.TypeFor[any]()
+	errorType               = reflect.TypeFor[error]()
+	trustedHTMLType         = reflect.TypeFor[TrustedHTML]()
+	trustedScriptType       = reflect.TypeFor[TrustedScript]()
+	trustedStyleType        = reflect.TypeFor[TrustedStyle]()
+	trustedURLType          = reflect.TypeFor[TrustedURL]()
+	trustedResourceURLType  = reflect.TypeFor[TrustedResourceURL]()
+	stdHTMLType             = reflect.TypeFor[stdtmpl.HTML]()
+	stdJSType               = reflect.TypeFor[stdtmpl.JS]()
+	stdJSStrType            = reflect.TypeFor[stdtmpl.JSStr]()
+	stdCSSType              = reflect.TypeFor[stdtmpl.CSS]()
+	stdURLType              = reflect.TypeFor[stdtmpl.URL]()
+	stdHTMLAttrType         = reflect.TypeFor[stdtmpl.HTMLAttr]()
+	stdSrcsetType           = reflect.TypeFor[stdtmpl.Srcset]()
+)
+
+func wrapFuncMap(funcMap FuncMap) stdtmpl.FuncMap {
+	if funcMap == nil {
+		return nil
+	}
+	wrapped := make(stdtmpl.FuncMap, len(funcMap))
+	for name, fn := range funcMap {
+		wrapped[name] = wrapTemplateFunc(fn)
+	}
+	return wrapped
+}
+
+func sealedReturnMapping(t reflect.Type) (reflect.Type, func(any) any, bool) {
+	switch t {
+	case trustedHTMLType:
+		return stdHTMLType, func(v any) any { return stdtmpl.HTML(v.(TrustedHTML).s) }, true
+	case trustedScriptType:
+		return stdJSType, func(v any) any { return stdtmpl.JS(v.(TrustedScript).s) }, true
+	case trustedStyleType:
+		return stdCSSType, func(v any) any { return stdtmpl.CSS(v.(TrustedStyle).s) }, true
+	case trustedURLType:
+		return stdURLType, func(v any) any { return stdtmpl.URL(v.(TrustedURL).String()) }, true
+	case trustedResourceURLType:
+		return stdURLType, func(v any) any { return stdtmpl.URL(v.(TrustedResourceURL).String()) }, true
+	default:
+		return nil, nil, false
+	}
+}
+
+func isForbiddenStdlibEscapeReflectType(t reflect.Type) bool {
+	switch t {
+	case stdHTMLType, stdJSType, stdJSStrType, stdCSSType, stdURLType, stdHTMLAttrType, stdSrcsetType:
+		return true
+	default:
+		return false
+	}
+}
+
+func wrapTemplateFunc(fn any) any {
+	if fn == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(fn)
+	ft := rv.Type()
+	if ft.Kind() != reflect.Func {
+		return fn
+	}
+	numOut := ft.NumOut()
+	if numOut != 1 && numOut != 2 {
+		return fn
+	}
+
+	inTypes := make([]reflect.Type, ft.NumIn())
+	for i := range inTypes {
+		inTypes[i] = ft.In(i)
+	}
+	call := func(args []reflect.Value) []reflect.Value {
+		if ft.IsVariadic() {
+			return rv.CallSlice(args)
+		}
+		return rv.Call(args)
+	}
+
+	out0 := ft.Out(0)
+	if stdOut, conv, ok := sealedReturnMapping(out0); ok {
+		outTypes := make([]reflect.Type, numOut)
+		outTypes[0] = stdOut
+		if numOut == 2 {
+			outTypes[1] = ft.Out(1)
+		}
+		wrapperType := reflect.FuncOf(inTypes, outTypes, ft.IsVariadic())
+		return reflect.MakeFunc(wrapperType, func(args []reflect.Value) []reflect.Value {
+			res := call(args)
+			converted := reflect.ValueOf(conv(res[0].Interface()))
+			if numOut == 2 {
+				return []reflect.Value{converted, res[1]}
+			}
+			return []reflect.Value{converted}
+		}).Interface()
+	}
+
+	if isForbiddenStdlibEscapeReflectType(out0) {
+		wrapperType := reflect.FuncOf(inTypes, []reflect.Type{anyType, errorType}, ft.IsVariadic())
+		err := fmt.Errorf("garden/html/template: template function returning raw stdlib escape type %s is forbidden; use garden sealed types", out0)
+		return reflect.MakeFunc(wrapperType, func(_ []reflect.Value) []reflect.Value {
+			return []reflect.Value{reflect.Zero(anyType), reflect.ValueOf(err)}
+		}).Interface()
+	}
+
+	if out0.Kind() == reflect.Interface {
+		wrapperType := reflect.FuncOf(inTypes, []reflect.Type{anyType, errorType}, ft.IsVariadic())
+		return reflect.MakeFunc(wrapperType, func(args []reflect.Value) []reflect.Value {
+			res := call(args)
+			if numOut == 2 && !res[1].IsNil() {
+				return []reflect.Value{reflect.Zero(anyType), res[1]}
+			}
+			cv, _, err := convertData(res[0].Interface(), map[uintptr]bool{})
+			if err != nil {
+				return []reflect.Value{reflect.Zero(anyType), reflect.ValueOf(err)}
+			}
+			if cv == nil {
+				return []reflect.Value{reflect.Zero(anyType), reflect.Zero(errorType)}
+			}
+			return []reflect.Value{reflect.ValueOf(cv), reflect.Zero(errorType)}
+		}).Interface()
+	}
+
+	return fn
 }
 
 // Parse parses a TrustedTemplate into t.

@@ -14,6 +14,7 @@ Use this skill to move an existing Go repository onto `github.com/empijei/garden
 2. **Run the automated rewrite**
    - Dry-run: `gardenmigrate rewrite .`
    - Apply: `gardenmigrate rewrite -write .`
+   - Adjust module dependencies after rewriting: `go mod tidy`
    - This swaps supported stdlib imports (`database/sql`, `os/exec`, `regexp`, `os`, `net/url`, `html/template`, `text/template`, `fmt`) to `github.com/empijei/garden/...`, wraps compile-time string constants in safe constructors (`sql.New`, `exec.NewCommand`, `regexp.FromConstant`, `os.PathFromConstant`), and wraps dynamic expressions in `legacyconversions.RiskilyAssume*`.
 3. **Fix remaining manual migration surfaces**
    - Replace `http.DefaultServeMux` / `http.DefaultClient` / `http.ListenAndServe` with `garden/net/http.NewServeMux()`, `NewClient()`, and `NewServer(addr, handler)`.

@@ -57,18 +57,31 @@ func main() {
 	case "rewrite":
 		fs := flag.NewFlagSet("rewrite", flag.ExitOnError)
 		write := fs.Bool("write", false, "write changes to disk")
+		var verbose bool
+		fs.BoolVar(&verbose, "v", false, "print all changes that would be made")
+		fs.BoolVar(&verbose, "verbose", false, "print all changes that would be made")
 		_ = fs.Parse(os.Args[2:])
 		dir := "."
 		if fs.NArg() > 0 {
 			dir = fs.Arg(0)
 		}
-		modified, err := gardenmigrate.Rewrite(dir, *write)
+		changes, err := gardenmigrate.RewriteWithOptions(dir, gardenmigrate.RewriteOptions{Write: *write})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		for _, f := range modified {
-			fmt.Println(f)
+		for _, c := range changes {
+			for _, w := range c.Warnings {
+				fmt.Fprintln(os.Stderr, w)
+			}
+			if c.Diff == "" {
+				continue
+			}
+			if verbose {
+				fmt.Print(c.Diff)
+			} else {
+				fmt.Println(c.Path)
+			}
 		}
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand %q (expected rewrite or burndown)\n", os.Args[1])

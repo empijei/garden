@@ -798,6 +798,10 @@ func checkResponseWriterWrites(pass *analysis.Pass, files []*ast.File) {
 					pass.Reportf(node.Pos(), "calling stdlib net/http.ServeContent is banned; use garden/net/http.ServeContent or ServeSafeFileFromRoot to enforce safe media types and nosniff")
 					return true
 				}
+				if callee != nil && callee.Pkg() != nil && (callee.Pkg().Path() == gardenPrefix+"net/http" || callee.Pkg().Path() == "net/http") && callee.Name() == "SetCookie" {
+					pass.Reportf(node.Pos(), "SetCookie does not enforce Secure/HttpOnly/SameSite attributes; prefer SetSecureCookie or SetOriginScopedCookie (OSID)")
+					return true
+				}
 				if isAllowedResponseWriterCallee(callee) {
 					if callee != nil && callee.Pkg() != nil && callee.Pkg().Path() == gardenPrefix+"net/http" && callee.Name() == "SetSecureCookie" && len(node.Args) >= 2 {
 						checkCookieDomainArg(pass, node.Args[1])

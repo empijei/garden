@@ -1,3 +1,5 @@
+//go:generate go run ./cmd/updatelist -root ../.. -out supportedpkg.go
+
 // Package gardenmigrate provides automated ratchet migration tooling for
 // adopting github.com/empijei/garden:
 //   - Rewrite converts stdlib imports to garden equivalents, wrapping string
@@ -195,12 +197,26 @@ func (r *Report) FormatJSON() ([]byte, error) {
 }
 
 type sinkSpec struct {
-	argIndex   int
-	safePkg    string // alias used in file (rewritten at runtime)
-	safeFunc   string
-	legacyPkg  string
-	legacyName string
-	legacyFunc string
+	argIndex    int
+	safePkg     string // alias used in file when constructor lives in the call's package
+	safePkgPath string // import path when constructor lives in another package
+	safePkgName string // preferred alias for safePkgPath
+	safeFunc    string
+	legacyPkg   string
+	legacyName  string
+	legacyFunc  string
+}
+
+// RewriteOptions configures RewriteWithOptions.
+type RewriteOptions struct {
+	Write bool
+}
+
+// FileChange describes the rewrite outcome for a single Go source file.
+type FileChange struct {
+	Path     string
+	Diff     string
+	Warnings []string
 }
 
 var migratableImports = func() map[string]string {
@@ -216,6 +232,23 @@ var migratableImports = func() map[string]string {
 // dynamic string expressions in legacyconversions. If write is true, files are
 // updated in place. It returns the list of modified file paths.
 func Rewrite(dir string, write bool) ([]string, error) {
+	changes, err := RewriteWithOptions(dir, RewriteOptions{Write: write})
+	if err != nil {
+		return nil, err
+	}
+	var modified []string
+	for _, c := range changes {
+		if c.Diff != "" {
+			modified = append(modified, c.Path)
+		}
+	}
+	return modified, nil
+}
+
+// RewriteWithOptions migrates Go packages under dir and returns per-file
+// unified diffs and warnings. If opts.Write is true, modified files are updated
+// in place.
+func RewriteWithOptions(dir string, opts RewriteOptions) ([]FileChange, error) {
 	cfg := &packages.Config{
 		Dir:  dir,
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
@@ -224,34 +257,47 @@ func Rewrite(dir string, write bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var modified []string
+	var changes []FileChange
 	for _, pkg := range pkgs {
 		for _, file := range pkg.Syntax {
 			filename := pkg.Fset.Position(file.Pos()).Filename
 			if filename == "" {
 				continue
 			}
-			changed, err := rewriteFile(pkg.Fset, pkg.TypesInfo, file)
+			origBytes, err := os.ReadFile(filename)
+			if err != nil {
+				return nil, fmt.Errorf("read %s: %w", filename, err)
+			}
+			changed, warnings, err := rewriteFile(pkg.Fset, filename, pkg.TypesInfo, file)
 			if err != nil {
 				return nil, fmt.Errorf("rewrite %s: %w", filename, err)
 			}
-			if !changed {
+			if !changed && len(warnings) == 0 {
 				continue
 			}
-			var buf bytes.Buffer
-			if err := format.Node(&buf, pkg.Fset, file); err != nil {
-				return nil, fmt.Errorf("format %s: %w", filename, err)
+			fc := FileChange{
+				Path:     filename,
+				Warnings: warnings,
 			}
-			if write {
-				if err := os.WriteFile(filename, buf.Bytes(), 0o600); err != nil {
-					return nil, err
+			if changed {
+				var buf bytes.Buffer
+				if err := format.Node(&buf, pkg.Fset, file); err != nil {
+					return nil, fmt.Errorf("format %s: %w", filename, err)
+				}
+				fc.Diff = unifiedDiff(filename, string(origBytes), buf.String())
+				if opts.Write {
+					if err := os.WriteFile(filename, buf.Bytes(), 0o600); err != nil {
+						return nil, err
+					}
 				}
 			}
-			modified = append(modified, filename)
+			changes = append(changes, fc)
 		}
 	}
-	sort.Strings(modified)
-	return modified, nil
+	sort.Slice(changes, func(i, j int) bool {
+		return changes[i].Path < changes[j].Path
+	})
+	return changes, nil
 }
 
 func isStringConstantExpr(info *types.Info, expr ast.Expr) bool {
@@ -563,12 +609,13 @@ func fileCallsURLParse(file *ast.File, urlAlias string) bool {
 	return found
 }
 
-func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, error) {
+func rewriteFile(fset *token.FileSet, filename string, info *types.Info, file *ast.File) (bool, []string, error) {
 	// Map local import identifier -> original stdlib path.
 	localToStd := map[string]string{}
 	usedNames := map[string]bool{}
 	existingAliasByPath := map[string]string{}
 	changed := false
+	var warnings []string
 
 	for _, imp := range file.Imports {
 		p, err := strconv.Unquote(imp.Path.Value)
@@ -613,12 +660,13 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 				}
 			}
 			localToStd[name] = p
+			existingAliasByPath[gardenPath] = name
 			imp.Path.Value = strconv.Quote(gardenPath)
 			changed = true
 		}
 	}
 	if !changed {
-		return false, nil
+		return false, warnings, nil
 	}
 
 	neededImports := map[string]string{} // importPath -> alias
@@ -638,11 +686,15 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 		return alias
 	}
 
-	wrapExpr := func(expr ast.Expr, spec sinkSpec) ast.Expr {
+	wrapExpr := func(expr ast.Expr, spec sinkSpec) *ast.CallExpr {
 		if isStringConstantExpr(info, expr) {
+			pkgAlias := spec.safePkg
+			if pkgAlias == "" {
+				pkgAlias = allocAlias(spec.safePkgPath, spec.safePkgName)
+			}
 			return &ast.CallExpr{
 				Fun: &ast.SelectorExpr{
-					X:   ast.NewIdent(spec.safePkg),
+					X:   ast.NewIdent(pkgAlias),
 					Sel: ast.NewIdent(spec.safeFunc),
 				},
 				Args: []ast.Expr{expr},
@@ -658,153 +710,323 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 		}
 	}
 
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-
-		// Package-level calls: exec.Command, regexp.Compile, os.ReadFile, etc.
-		if id, ok := sel.X.(*ast.Ident); ok {
-			if stdPath, ok := localToStd[id.Name]; ok {
-				switch stdPath {
-				case "os/exec":
-					if sel.Sel.Name == "Command" && len(call.Args) >= 1 {
-						ctxAlias := allocAlias("context", "context")
-						sel.Sel.Name = "CommandContext"
-						wrappedCmd := wrapExpr(call.Args[0], sinkSpec{
-							safePkg:    id.Name,
-							safeFunc:   "NewCommand",
-							legacyPkg:  gardenPrefix + "os/exec/legacyconversions",
-							legacyName: "execlegacy",
-							legacyFunc: "RiskilyAssumeTrustedCommand",
-						})
-						newArgs := make([]ast.Expr, 0, len(call.Args)+1)
-						newArgs = append(newArgs, &ast.CallExpr{
-							Fun: &ast.SelectorExpr{X: ast.NewIdent(ctxAlias), Sel: ast.NewIdent("TODO")},
-						}, wrappedCmd)
-						newArgs = append(newArgs, call.Args[1:]...)
-						call.Args = newArgs
-					} else if sel.Sel.Name == "CommandContext" && len(call.Args) >= 2 {
-						call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
-							safePkg:    id.Name,
-							safeFunc:   "NewCommand",
-							legacyPkg:  gardenPrefix + "os/exec/legacyconversions",
-							legacyName: "execlegacy",
-							legacyFunc: "RiskilyAssumeTrustedCommand",
-						})
-					}
-				case "regexp":
-					if (sel.Sel.Name == "Compile" || sel.Sel.Name == "MustCompile" || sel.Sel.Name == "CompilePOSIX" || sel.Sel.Name == "Match" || sel.Sel.Name == "MatchString") && len(call.Args) >= 1 {
-						call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
-							safePkg:    id.Name,
-							safeFunc:   "FromConstant",
-							legacyPkg:  gardenPrefix + "regexp/legacyconversions",
-							legacyName: "regexplegacy",
-							legacyFunc: "RiskilyAssumeTrustedRegex",
-						})
-					}
-				case "os":
-					pathSpec := sinkSpec{
-						safePkg:    id.Name,
-						safeFunc:   "PathFromConstant",
-						legacyPkg:  gardenPrefix + "os/legacyconversions",
-						legacyName: "oslegacy",
-						legacyFunc: "RiskilyAssumeTrustedPath",
-					}
-					switch sel.Sel.Name {
-					case "Open", "ReadFile", "WriteFile", "Mkdir", "MkdirAll", "Stat", "Lstat", "OpenRoot", "Create", "OpenFile", "Remove", "RemoveAll", "ReadDir", "DirFS", "CreateTemp", "MkdirTemp":
-						if len(call.Args) >= 1 {
-							call.Args[0] = wrapExpr(call.Args[0], pathSpec)
-						}
-					case "Rename":
-						if len(call.Args) >= 2 {
-							call.Args[0] = wrapExpr(call.Args[0], pathSpec)
-							call.Args[1] = wrapExpr(call.Args[1], pathSpec)
-						}
-					case "Setenv":
-						if len(call.Args) >= 2 {
-							call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
-								safePkg:    id.Name,
-								safeFunc:   "EnvValueFromConstant",
-								legacyPkg:  gardenPrefix + "os/legacyconversions",
-								legacyName: "oslegacy",
-								legacyFunc: "RiskilyAssumeTrustedEnvValue",
-							})
-						}
-					}
-				case "crypto/rand":
-					if (sel.Sel.Name == "Int" || sel.Sel.Name == "Prime") && len(call.Args) >= 2 && isRandReaderExpr(call.Args[0], id.Name) {
-						call.Args = call.Args[1:]
-					}
-				}
-				return true
+	urlSpec := sinkSpec{
+		safePkgPath: gardenPrefix + "net/url",
+		safePkgName: "url",
+		safeFunc:    "FromConstant",
+		legacyPkg:   gardenPrefix + "net/url/legacyconversions",
+		legacyName:  "legacyurl",
+		legacyFunc:  "RiskilyAssumeTrustedURL",
+	}
+	pathSpecFor := func(safePkg string) sinkSpec {
+		if safePkg != "" {
+			return sinkSpec{
+				safePkg:    safePkg,
+				safeFunc:   "PathFromConstant",
+				legacyPkg:  gardenPrefix + "os/legacyconversions",
+				legacyName: "oslegacy",
+				legacyFunc: "RiskilyAssumeTrustedPath",
 			}
 		}
+		return sinkSpec{
+			safePkgPath: gardenPrefix + "os",
+			safePkgName: "os",
+			safeFunc:    "PathFromConstant",
+			legacyPkg:   gardenPrefix + "os/legacyconversions",
+			legacyName:  "oslegacy",
+			legacyFunc:  "RiskilyAssumeTrustedPath",
+		}
+	}
 
-		// Method calls on *database/sql.{DB,Tx,Conn} and *{html,text}/template.Template.
-		if recvTV, ok := info.Types[sel.X]; ok {
-			if named := derefNamed(recvTV.Type); named != nil && named.Obj() != nil && named.Obj().Pkg() != nil {
-				pkgPath := named.Obj().Pkg().Path()
-				switch pkgPath {
-				case "database/sql":
-					sqlAlias := findAlias(localToStd, "database/sql")
-					if sqlAlias == "" {
-						return true
-					}
-					switch sel.Sel.Name {
-					case "Query", "QueryRow", "Exec", "Prepare":
-						if len(call.Args) >= 1 {
-							call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
-								safePkg:    sqlAlias,
-								safeFunc:   "New",
-								legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
-								legacyName: "sqllegacy",
-								legacyFunc: "RiskilyAssumeTrustedSQL",
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch node := n.(type) {
+		case *ast.SelectorExpr:
+			// Rewrite html/template escape type references (HTML, JS, CSS, URL)
+			// when they are not rewritten as conversion calls below.
+			id, ok := node.X.(*ast.Ident)
+			if !ok {
+				return true
+			}
+			if localToStd[id.Name] != "html/template" {
+				return true
+			}
+			tv, ok := info.Types[node]
+			if !ok || !tv.IsType() {
+				return true
+			}
+			switch node.Sel.Name {
+			case "HTML":
+				node.Sel.Name = "TrustedHTML"
+			case "JS":
+				node.Sel.Name = "TrustedScript"
+			case "CSS":
+				node.Sel.Name = "TrustedStyle"
+			case "URL":
+				node.Sel.Name = "TrustedURL"
+			}
+			return true
+
+		case *ast.CallExpr:
+			call := node
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+
+			// Package-level calls: exec.Command, regexp.Compile, os.ReadFile,
+			// net/http.*, crypto/tls.*, html/template conversions, etc.
+			if id, ok := sel.X.(*ast.Ident); ok {
+				if stdPath, ok := localToStd[id.Name]; ok {
+					switch stdPath {
+					case "os/exec":
+						if sel.Sel.Name == "Command" && len(call.Args) >= 1 {
+							ctxAlias := allocAlias("context", "context")
+							sel.Sel.Name = "CommandContext"
+							wrappedCmd := wrapExpr(call.Args[0], sinkSpec{
+								safePkg:    id.Name,
+								safeFunc:   "NewCommand",
+								legacyPkg:  gardenPrefix + "os/exec/legacyconversions",
+								legacyName: "execlegacy",
+								legacyFunc: "RiskilyAssumeTrustedCommand",
 							})
-						}
-					case "QueryContext", "QueryRowContext", "ExecContext", "PrepareContext":
-						if len(call.Args) >= 2 {
+							newArgs := make([]ast.Expr, 0, len(call.Args)+1)
+							newArgs = append(newArgs, &ast.CallExpr{
+								Fun: &ast.SelectorExpr{X: ast.NewIdent(ctxAlias), Sel: ast.NewIdent("TODO")},
+							}, wrappedCmd)
+							newArgs = append(newArgs, call.Args[1:]...)
+							call.Args = newArgs
+						} else if sel.Sel.Name == "CommandContext" && len(call.Args) >= 2 {
 							call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
-								safePkg:    sqlAlias,
-								safeFunc:   "New",
-								legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
-								legacyName: "sqllegacy",
-								legacyFunc: "RiskilyAssumeTrustedSQL",
+								safePkg:    id.Name,
+								safeFunc:   "NewCommand",
+								legacyPkg:  gardenPrefix + "os/exec/legacyconversions",
+								legacyName: "execlegacy",
+								legacyFunc: "RiskilyAssumeTrustedCommand",
 							})
 						}
+					case "regexp":
+						if (sel.Sel.Name == "Compile" || sel.Sel.Name == "MustCompile" || sel.Sel.Name == "CompilePOSIX" || sel.Sel.Name == "Match" || sel.Sel.Name == "MatchString") && len(call.Args) >= 1 {
+							call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
+								safePkg:    id.Name,
+								safeFunc:   "FromConstant",
+								legacyPkg:  gardenPrefix + "regexp/legacyconversions",
+								legacyName: "regexplegacy",
+								legacyFunc: "RiskilyAssumeTrustedRegex",
+							})
+						}
+					case "os":
+						pathSpec := pathSpecFor(id.Name)
+						switch sel.Sel.Name {
+						case "Open", "ReadFile", "WriteFile", "Mkdir", "MkdirAll", "Stat", "Lstat", "OpenRoot", "Create", "OpenFile", "Remove", "RemoveAll", "ReadDir", "DirFS", "CreateTemp", "MkdirTemp":
+							if len(call.Args) >= 1 {
+								call.Args[0] = wrapExpr(call.Args[0], pathSpec)
+							}
+						case "Rename":
+							if len(call.Args) >= 2 {
+								call.Args[0] = wrapExpr(call.Args[0], pathSpec)
+								call.Args[1] = wrapExpr(call.Args[1], pathSpec)
+							}
+						case "Setenv":
+							if len(call.Args) >= 2 {
+								call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
+									safePkg:    id.Name,
+									safeFunc:   "EnvValueFromConstant",
+									legacyPkg:  gardenPrefix + "os/legacyconversions",
+									legacyName: "oslegacy",
+									legacyFunc: "RiskilyAssumeTrustedEnvValue",
+								})
+							}
+						}
+					case "crypto/rand":
+						if (sel.Sel.Name == "Int" || sel.Sel.Name == "Prime") && len(call.Args) >= 2 && isRandReaderExpr(call.Args[0], id.Name) {
+							call.Args = call.Args[1:]
+						}
+					case "crypto/tls":
+						if sel.Sel.Name == "LoadX509KeyPair" && len(call.Args) >= 2 {
+							ps := pathSpecFor("")
+							call.Args[0] = wrapExpr(call.Args[0], ps)
+							call.Args[1] = wrapExpr(call.Args[1], ps)
+						}
+					case "net/http":
+						switch sel.Sel.Name {
+						case "Redirect", "NewRequestWithContext":
+							if len(call.Args) >= 4 {
+								call.Args[2] = wrapExpr(call.Args[2], urlSpec)
+							}
+						case "NewRequest":
+							if len(call.Args) >= 3 {
+								ctxAlias := allocAlias("context", "context")
+								sel.Sel.Name = "NewRequestWithContext"
+								wrappedTarget := wrapExpr(call.Args[1], urlSpec)
+								call.Args = []ast.Expr{
+									&ast.CallExpr{
+										Fun: &ast.SelectorExpr{X: ast.NewIdent(ctxAlias), Sel: ast.NewIdent("TODO")},
+									},
+									call.Args[0],
+									wrappedTarget,
+									call.Args[2],
+								}
+							}
+						case "ListenAndServe":
+							if len(call.Args) == 2 {
+								call.Fun = &ast.SelectorExpr{
+									X: &ast.CallExpr{
+										Fun: &ast.SelectorExpr{
+											X:   ast.NewIdent(id.Name),
+											Sel: ast.NewIdent("NewReportOnlyServer"),
+										},
+										Args: []ast.Expr{call.Args[0], call.Args[1]},
+									},
+									Sel: ast.NewIdent("ListenAndServe"),
+								}
+								call.Args = nil
+							}
+						case "ListenAndServeTLS":
+							if len(call.Args) == 4 {
+								ps := pathSpecFor("")
+								wrappedCert := wrapExpr(call.Args[1], ps)
+								wrappedKey := wrapExpr(call.Args[2], ps)
+								call.Fun = &ast.SelectorExpr{
+									X: &ast.CallExpr{
+										Fun: &ast.SelectorExpr{
+											X:   ast.NewIdent(id.Name),
+											Sel: ast.NewIdent("NewReportOnlyServer"),
+										},
+										Args: []ast.Expr{call.Args[0], call.Args[3]},
+									},
+									Sel: ast.NewIdent("ListenAndServeTLS"),
+								}
+								call.Args = []ast.Expr{wrappedCert, wrappedKey}
+							}
+						case "SetCookie":
+							pos := fset.Position(call.Pos())
+							warnings = append(warnings, fmt.Sprintf("warning: %s:%d: http.SetCookie does not enforce Secure/HttpOnly/SameSite; prefer http.SetSecureCookie or http.SetOriginScopedCookie (OSID)", filename, pos.Line))
+						}
+					case "html/template":
+						if len(call.Args) == 1 {
+							if tv, ok := info.Types[sel]; ok && tv.IsType() {
+								var spec sinkSpec
+								matched := true
+								switch sel.Sel.Name {
+								case "HTML":
+									spec = sinkSpec{
+										safePkg:    id.Name,
+										safeFunc:   "HTMLFromConstant",
+										legacyPkg:  gardenPrefix + "html/template/legacyconversions",
+										legacyName: "htmpllegacy",
+										legacyFunc: "RiskilyAssumeTrustedHTML",
+									}
+								case "JS":
+									spec = sinkSpec{
+										safePkg:    id.Name,
+										safeFunc:   "ScriptFromConstant",
+										legacyPkg:  gardenPrefix + "html/template/legacyconversions",
+										legacyName: "htmpllegacy",
+										legacyFunc: "RiskilyAssumeTrustedScript",
+									}
+								case "CSS":
+									spec = sinkSpec{
+										safePkg:    id.Name,
+										safeFunc:   "StyleFromConstant",
+										legacyPkg:  gardenPrefix + "html/template/legacyconversions",
+										legacyName: "htmpllegacy",
+										legacyFunc: "RiskilyAssumeTrustedStyle",
+									}
+								case "URL":
+									spec = urlSpec
+								default:
+									matched = false
+								}
+								if matched {
+									wrapped := wrapExpr(call.Args[0], spec)
+									call.Fun = wrapped.Fun
+									call.Args = wrapped.Args
+								}
+							}
+						}
 					}
-				case "html/template":
-					if sel.Sel.Name == "Parse" && len(call.Args) >= 1 {
-						tmplAlias := findAlias(localToStd, "html/template")
-						if tmplAlias == "" {
+					return true
+				}
+			}
+
+			// Method calls on *database/sql.{DB,Tx,Conn}, *net/http.Server,
+			// and *{html,text}/template.Template.
+			if recvTV, ok := info.Types[sel.X]; ok {
+				if named := derefNamed(recvTV.Type); named != nil && named.Obj() != nil && named.Obj().Pkg() != nil {
+					pkgPath := named.Obj().Pkg().Path()
+					switch pkgPath {
+					case "database/sql":
+						sqlAlias := findAlias(localToStd, "database/sql")
+						if sqlAlias == "" {
 							return true
 						}
-						call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
-							safePkg:    tmplAlias,
-							safeFunc:   "TemplateFromConstant",
-							legacyPkg:  gardenPrefix + "html/template/legacyconversions",
-							legacyName: "htmpllegacy",
-							legacyFunc: "RiskilyAssumeTrustedTemplate",
-						})
-					}
-				case "text/template":
-					if sel.Sel.Name == "Parse" && len(call.Args) >= 1 {
-						tmplAlias := findAlias(localToStd, "text/template")
-						if tmplAlias == "" {
-							return true
+						switch sel.Sel.Name {
+						case "Query", "QueryRow", "Exec", "Prepare":
+							if len(call.Args) >= 1 {
+								call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
+									safePkg:    sqlAlias,
+									safeFunc:   "New",
+									legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
+									legacyName: "sqllegacy",
+									legacyFunc: "RiskilyAssumeTrustedSQL",
+								})
+							}
+						case "QueryContext", "QueryRowContext", "ExecContext", "PrepareContext":
+							if len(call.Args) >= 2 {
+								call.Args[1] = wrapExpr(call.Args[1], sinkSpec{
+									safePkg:    sqlAlias,
+									safeFunc:   "New",
+									legacyPkg:  gardenPrefix + "database/sql/legacyconversions",
+									legacyName: "sqllegacy",
+									legacyFunc: "RiskilyAssumeTrustedSQL",
+								})
+							}
 						}
-						call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
-							safePkg:    tmplAlias,
-							safeFunc:   "TemplateFromConstant",
-							legacyPkg:  gardenPrefix + "text/template/legacyconversions",
-							legacyName: "ttmpllegacy",
-							legacyFunc: "RiskilyAssumeTrustedTemplate",
-						})
+					case "net/http":
+						if named.Obj().Name() == "Server" {
+							switch sel.Sel.Name {
+							case "ListenAndServeTLS":
+								if len(call.Args) >= 2 {
+									ps := pathSpecFor("")
+									call.Args[0] = wrapExpr(call.Args[0], ps)
+									call.Args[1] = wrapExpr(call.Args[1], ps)
+								}
+							case "ServeTLS":
+								if len(call.Args) >= 3 {
+									ps := pathSpecFor("")
+									call.Args[1] = wrapExpr(call.Args[1], ps)
+									call.Args[2] = wrapExpr(call.Args[2], ps)
+								}
+							}
+						}
+					case "html/template":
+						if sel.Sel.Name == "Parse" && len(call.Args) >= 1 {
+							tmplAlias := findAlias(localToStd, "html/template")
+							if tmplAlias == "" {
+								return true
+							}
+							call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
+								safePkg:    tmplAlias,
+								safeFunc:   "TemplateFromConstant",
+								legacyPkg:  gardenPrefix + "html/template/legacyconversions",
+								legacyName: "htmpllegacy",
+								legacyFunc: "RiskilyAssumeTrustedTemplate",
+							})
+						}
+					case "text/template":
+						if sel.Sel.Name == "Parse" && len(call.Args) >= 1 {
+							tmplAlias := findAlias(localToStd, "text/template")
+							if tmplAlias == "" {
+								return true
+							}
+							call.Args[0] = wrapExpr(call.Args[0], sinkSpec{
+								safePkg:    tmplAlias,
+								safeFunc:   "TemplateFromConstant",
+								legacyPkg:  gardenPrefix + "text/template/legacyconversions",
+								legacyName: "ttmpllegacy",
+								legacyFunc: "RiskilyAssumeTrustedTemplate",
+							})
+						}
 					}
 				}
 			}
@@ -815,7 +1037,7 @@ func rewriteFile(fset *token.FileSet, info *types.Info, file *ast.File) (bool, e
 	if len(neededImports) > 0 {
 		addImports(file, neededImports)
 	}
-	return true, nil
+	return true, warnings, nil
 }
 
 func findAlias(localToStd map[string]string, target string) string {
@@ -871,4 +1093,135 @@ func addImports(file *ast.File, imports map[string]string) {
 		importDecl.Specs = append(importDecl.Specs, spec)
 		importDecl.Lparen = importDecl.TokPos + 1
 	}
+}
+
+type diffOp struct {
+	kind byte // ' ', '-', '+'
+	text string
+}
+
+func splitLines(s string) []string {
+	if s == "" {
+		return nil
+	}
+	lines := strings.Split(s, "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
+}
+
+// unifiedDiff produces a standard unified diff with 3 lines of context using a
+// pure-Go LCS diff algorithm.
+func unifiedDiff(filename, before, after string) string {
+	if before == after {
+		return ""
+	}
+	a := splitLines(before)
+	b := splitLines(after)
+	n, m := len(a), len(b)
+
+	// Build LCS table backwards.
+	dp := make([][]int, n+1)
+	for i := range dp {
+		dp[i] = make([]int, m+1)
+	}
+	for i := n - 1; i >= 0; i-- {
+		for j := m - 1; j >= 0; j-- {
+			if a[i] == b[j] {
+				dp[i][j] = dp[i+1][j+1] + 1
+			} else if dp[i+1][j] >= dp[i][j+1] {
+				dp[i][j] = dp[i+1][j]
+			} else {
+				dp[i][j] = dp[i][j+1]
+			}
+		}
+	}
+
+	var ops []diffOp
+	i, j := 0, 0
+	for i < n && j < m {
+		if a[i] == b[j] {
+			ops = append(ops, diffOp{kind: ' ', text: a[i]})
+			i++
+			j++
+		} else if dp[i+1][j] >= dp[i][j+1] {
+			ops = append(ops, diffOp{kind: '-', text: a[i]})
+			i++
+		} else {
+			ops = append(ops, diffOp{kind: '+', text: b[j]})
+			j++
+		}
+	}
+	for ; i < n; i++ {
+		ops = append(ops, diffOp{kind: '-', text: a[i]})
+	}
+	for ; j < m; j++ {
+		ops = append(ops, diffOp{kind: '+', text: b[j]})
+	}
+
+	const ctx = 3
+	var buf strings.Builder
+	fmt.Fprintf(&buf, "--- %s\n+++ %s\n", filename, filename)
+
+	// Track 1-based line numbers for each op.
+	aLine := make([]int, len(ops)+1)
+	bLine := make([]int, len(ops)+1)
+	curA, curB := 1, 1
+	for k, op := range ops {
+		aLine[k] = curA
+		bLine[k] = curB
+		if op.kind == ' ' || op.kind == '-' {
+			curA++
+		}
+		if op.kind == ' ' || op.kind == '+' {
+			curB++
+		}
+	}
+	aLine[len(ops)] = curA
+	bLine[len(ops)] = curB
+
+	for k := 0; k < len(ops); {
+		if ops[k].kind == ' ' {
+			k++
+			continue
+		}
+		start := k - ctx
+		if start < 0 {
+			start = 0
+		}
+		end := k
+		for end < len(ops) {
+			if ops[end].kind != ' ' {
+				end++
+				continue
+			}
+			// Merge hunks separated by at most 2*ctx context lines.
+			next := end
+			for next < len(ops) && ops[next].kind == ' ' && next-end <= 2*ctx {
+				next++
+			}
+			if next < len(ops) && ops[next].kind != ' ' {
+				end = next
+				continue
+			}
+			break
+		}
+		hunkEnd := end + ctx
+		if hunkEnd > len(ops) {
+			hunkEnd = len(ops)
+		}
+		aStart := aLine[start]
+		bStart := bLine[start]
+		aCount := aLine[hunkEnd] - aStart
+		bCount := bLine[hunkEnd] - bStart
+		fmt.Fprintf(&buf, "@@ -%d,%d +%d,%d @@\n", aStart, aCount, bStart, bCount)
+		for p := start; p < hunkEnd; p++ {
+			buf.WriteByte(ops[p].kind)
+			buf.WriteString(ops[p].text)
+			buf.WriteByte('\n')
+		}
+		k = hunkEnd
+	}
+	return buf.String()
 }

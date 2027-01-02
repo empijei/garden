@@ -267,6 +267,30 @@ func TestOriginScopedCookies(t *testing.T) {
 		t.Errorf("origin-scoped cookie must not set Domain: %q", sc)
 	}
 
+	// Escape hatch disables Secure while keeping HttpOnly, SameSite, and __Host- checks.
+	t.Cleanup(func() {
+		http.UnsafeDisableSecureCookiesForTesting(false)
+	})
+	http.UnsafeDisableSecureCookiesForTesting(true)
+	testRec := httptest.NewRecorder()
+	if err := http.SetOriginScopedCookie(testRec, &http.Cookie{
+		Name:  "__Host-session",
+		Value: "tok456",
+		Path:  "/",
+	}); err != nil {
+		t.Fatalf("SetOriginScopedCookie with testing escape hatch failed: %v", err)
+	}
+	testSC := testRec.Header().Get("Set-Cookie")
+	if strings.Contains(testSC, "Secure") {
+		t.Errorf("expected Secure omitted when escape hatch enabled, got %q", testSC)
+	}
+	for _, want := range []string{"__Host-session=tok456", "Path=/", "HttpOnly", "SameSite=Lax"} {
+		if !strings.Contains(testSC, want) {
+			t.Errorf("Set-Cookie %q missing %q", testSC, want)
+		}
+	}
+	http.UnsafeDisableSecureCookiesForTesting(false)
+
 	// Invalid cookies are rejected.
 	badCookies := []*http.Cookie{
 		nil,

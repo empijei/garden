@@ -378,7 +378,7 @@ func SetOriginScopedCookie(w ResponseWriter, c *Cookie) error {
 		return fmt.Errorf("%w: Path must be \"/\", got %q", ErrInvalidOriginScopedCookie, c.Path)
 	}
 	clone := *c
-	clone.Secure = true
+	clone.Secure = !unsafeDisableSecureCookies.Load()
 	clone.HttpOnly = true
 	if clone.SameSite == 0 || clone.SameSite == SameSiteDefaultMode {
 		clone.SameSite = SameSiteLaxMode

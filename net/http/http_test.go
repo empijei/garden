@@ -200,6 +200,76 @@ func TestWriteBytesStreamDownloadAndAPIServer(t *testing.T) {
 	}
 }
 
+func TestReportOnlyServer(t *testing.T) {
+	srv := http.NewReportOnlyServer("127.0.0.1:0", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.WriteNoContent(w, http.StatusOK)
+	}))
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/submit", nil)
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	req.Header.Set("Sec-Fetch-Mode", "no-cors")
+	req.Header.Set("Sec-Fetch-Dest", "script")
+	rec := httptest.NewRecorder()
+	srv.Unwrap().Handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("NewReportOnlyServer blocked cross-site request: got %d, want 200", rec.Code)
+	}
+	for _, want := range []string{
+		"Content-Security-Policy-Report-Only",
+		"Cross-Origin-Opener-Policy-Report-Only",
+		"Cross-Origin-Embedder-Policy-Report-Only",
+	} {
+		if rec.Header().Get(want) == "" {
+			t.Errorf("NewReportOnlyServer missing header %s", want)
+		}
+	}
+	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("NewReportOnlyServer missing X-Content-Type-Options: nosniff")
+	}
+	for _, forbid := range []string{
+		"Content-Security-Policy",
+		"Strict-Transport-Security",
+		"X-Frame-Options",
+		"Cross-Origin-Resource-Policy",
+		"Referrer-Policy",
+		"Permissions-Policy",
+	} {
+		if got := rec.Header().Get(forbid); got != "" {
+			t.Errorf("NewReportOnlyServer unexpectedly set enforcing header %s=%q", forbid, got)
+		}
+	}
+}
+
+func TestUnsafeDisableSecureCookiesForTesting(t *testing.T) {
+	t.Cleanup(func() {
+		http.UnsafeDisableSecureCookiesForTesting(false)
+	})
+
+	// Default enforces Secure.
+	defRec := httptest.NewRecorder()
+	if err := http.SetSecureCookie(defRec, &http.Cookie{Name: "sid", Value: "1"}); err != nil {
+		t.Fatalf("SetSecureCookie default: %v", err)
+	}
+	defSC := defRec.Header().Get("Set-Cookie")
+	if !strings.Contains(defSC, "Secure") || !strings.Contains(defSC, "HttpOnly") || !strings.Contains(defSC, "SameSite=Lax") {
+		t.Fatalf("expected Secure, HttpOnly, SameSite=Lax by default, got %q", defSC)
+	}
+
+	// Escape hatch disables Secure while keeping HttpOnly and SameSite.
+	http.UnsafeDisableSecureCookiesForTesting(true)
+	testRec := httptest.NewRecorder()
+	if err := http.SetSecureCookie(testRec, &http.Cookie{Name: "sid", Value: "2"}); err != nil {
+		t.Fatalf("SetSecureCookie testing: %v", err)
+	}
+	testSC := testRec.Header().Get("Set-Cookie")
+	if strings.Contains(testSC, "Secure") {
+		t.Fatalf("expected Secure omitted when escape hatch enabled, got %q", testSC)
+	}
+	if !strings.Contains(testSC, "HttpOnly") || !strings.Contains(testSC, "SameSite=Lax") {
+		t.Fatalf("expected HttpOnly and SameSite=Lax preserved, got %q", testSC)
+	}
+}
+
 func TestWriteTemplateAndNamedTemplate(t *testing.T) {
 	tmpl, err := template.New("page").Parse(template.TemplateFromConstant(`{{define "greet"}}<p>Hi {{.Name}}</p>{{end}}<main>{{.Body}}</main>`))
 	if err != nil {

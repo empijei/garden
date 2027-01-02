@@ -102,9 +102,11 @@ go install github.com/empijei/garden/tools/gardenreview/cmd/gardenreview@latest
 Migrate incrementally (see [tools/skills/garden-adopt/SKILL.md](tools/skills/garden-adopt/SKILL.md)):
 
 ```bash
-# 1. Preview and apply rewrite (constants -> safe constructors, dynamic strings -> legacyconversions).
+# 1. Preview and apply rewrite, then tidy module dependencies
+# (constants -> safe constructors, dynamic strings -> legacyconversions).
 gardenmigrate rewrite .
 gardenmigrate rewrite -write .
+go mod tidy
 
 # 2. Run tests and record the baseline count N.
 go test -race ./...
