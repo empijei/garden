@@ -52,6 +52,22 @@ func TestParseAndSanitize(t *testing.T) {
 		}
 	}
 
+	u, err := url.WithPathSegments("https://example.com/users/", "alice", "profile")
+	if err != nil {
+		t.Fatalf("WithPathSegments valid failed: %v", err)
+	}
+	if got := u.String(); got != "https://example.com/users/alice/profile" {
+		t.Fatalf("WithPathSegments = %q", got)
+	}
+	for _, badSeg := range []string{"", ".", "..", "a/b", "a\\b"} {
+		if _, err := url.WithPathSegments("https://example.com/", badSeg); err == nil {
+			t.Errorf("WithPathSegments accepted segment %q", badSeg)
+		}
+	}
+	if _, err := url.WithPathSegments("http://insecure.example.com/", "profile"); err == nil {
+		t.Errorf("WithPathSegments accepted http:// prefix")
+	}
+
 	res, err := url.ResourceWithPathSegments("https://cdn.example.com/js/", "app", "v1.js")
 	if err != nil {
 		t.Fatalf("ResourceWithPathSegments valid failed: %v", err)

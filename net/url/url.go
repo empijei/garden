@@ -106,30 +106,49 @@ func ResourceFromConstant(u stringConstant) TrustedResourceURL {
 	return TrustedResourceURL{s: s}
 }
 
-// ResourceWithPathSegments constructs a TrustedResourceURL from a trusted
-// basePrefix constant and escaped path segments. basePrefix must begin with
-// "https://" or a single "/" (not "//") and end with "/".
-func ResourceWithPathSegments(basePrefix stringConstant, segments ...string) (TrustedResourceURL, error) {
+func buildURLWithPathSegments(basePrefix stringConstant, segments []string, kind string) (string, error) {
 	prefix := string(basePrefix)
 	if hasControlChars(prefix) || hasDangerousScheme(prefix) {
-		return TrustedResourceURL{}, errors.New("garden/net/url: invalid resource base prefix")
+		return "", fmt.Errorf("garden/net/url: invalid %sbase prefix", kind)
 	}
 	isHTTPS := strings.HasPrefix(strings.ToLower(prefix), "https://")
 	isRel := strings.HasPrefix(prefix, "/") && !strings.HasPrefix(prefix, "//")
 	if (!isHTTPS && !isRel) || !strings.HasSuffix(prefix, "/") {
-		return TrustedResourceURL{}, errors.New("garden/net/url: resource base prefix must start with https:// or / (not //) and end with /")
+		return "", fmt.Errorf("garden/net/url: %sbase prefix must start with https:// or / (not //) and end with /", kind)
 	}
 	if len(segments) == 0 {
-		return TrustedResourceURL{s: prefix}, nil
+		return prefix, nil
 	}
 	escaped := make([]string, 0, len(segments))
 	for _, seg := range segments {
 		if seg == "" || seg == "." || seg == ".." || hasControlChars(seg) || strings.ContainsAny(seg, `/\`) {
-			return TrustedResourceURL{}, fmt.Errorf("garden/net/url: invalid resource path segment %q", seg)
+			return "", fmt.Errorf("garden/net/url: invalid %spath segment %q", kind, seg)
 		}
 		escaped = append(escaped, stdliburl.PathEscape(seg))
 	}
-	return TrustedResourceURL{s: prefix + strings.Join(escaped, "/")}, nil
+	return prefix + strings.Join(escaped, "/"), nil
+}
+
+// WithPathSegments constructs a TrustedURL from a trusted basePrefix constant
+// and escaped path segments. basePrefix must begin with "https://" or a single
+// "/" (not "//") and end with "/".
+func WithPathSegments(basePrefix stringConstant, segments ...string) (TrustedURL, error) {
+	s, err := buildURLWithPathSegments(basePrefix, segments, "")
+	if err != nil {
+		return TrustedURL{}, err
+	}
+	return TrustedURL{s: s}, nil
+}
+
+// ResourceWithPathSegments constructs a TrustedResourceURL from a trusted
+// basePrefix constant and escaped path segments. basePrefix must begin with
+// "https://" or a single "/" (not "//") and end with "/".
+func ResourceWithPathSegments(basePrefix stringConstant, segments ...string) (TrustedResourceURL, error) {
+	s, err := buildURLWithPathSegments(basePrefix, segments, "resource ")
+	if err != nil {
+		return TrustedResourceURL{}, err
+	}
+	return TrustedResourceURL{s: s}, nil
 }
 
 // ParseHTTPS parses rawURL and verifies it is a valid https:// URL with a
