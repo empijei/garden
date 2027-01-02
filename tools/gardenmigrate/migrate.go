@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/tools/go/ast/astutil"
 	"golang.org/x/tools/go/packages"
 )
 
@@ -1035,7 +1036,7 @@ func rewriteFile(fset *token.FileSet, filename string, info *types.Info, file *a
 	})
 
 	if len(neededImports) > 0 {
-		addImports(file, neededImports)
+		addImports(fset, file, neededImports)
 	}
 	return true, warnings, nil
 }
@@ -1057,41 +1058,18 @@ func derefNamed(t types.Type) *types.Named {
 	return n
 }
 
-func addImports(file *ast.File, imports map[string]string) {
-	existing := map[string]bool{}
-	for _, imp := range file.Imports {
-		if p, err := strconv.Unquote(imp.Path.Value); err == nil {
-			existing[p] = true
-		}
-	}
-	var importDecl *ast.GenDecl
-	for _, d := range file.Decls {
-		if gd, ok := d.(*ast.GenDecl); ok && gd.Tok == token.IMPORT {
-			importDecl = gd
-			break
-		}
-	}
-	if importDecl == nil {
-		importDecl = &ast.GenDecl{Tok: token.IMPORT}
-		file.Decls = append([]ast.Decl{importDecl}, file.Decls...)
-	}
+func addImports(fset *token.FileSet, file *ast.File, imports map[string]string) {
 	paths := make([]string, 0, len(imports))
 	for p := range imports {
-		if !existing[p] {
-			paths = append(paths, p)
-		}
+		paths = append(paths, p)
 	}
 	sort.Strings(paths)
 	for _, p := range paths {
-		alias := imports[p]
-		spec := &ast.ImportSpec{
-			Path: &ast.BasicLit{Kind: token.STRING, Value: strconv.Quote(p)},
+		name := imports[p]
+		if name == filepath.Base(p) {
+			name = ""
 		}
-		if alias != filepath.Base(p) {
-			spec.Name = ast.NewIdent(alias)
-		}
-		importDecl.Specs = append(importDecl.Specs, spec)
-		importDecl.Lparen = importDecl.TokPos + 1
+		astutil.AddNamedImport(fset, file, name, p)
 	}
 }
 

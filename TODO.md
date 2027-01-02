@@ -1,1 +1,2 @@
 - [ ] Find a way to integrate gardenlint with golangci-lint-v2
+- [ ] Update docs to not tell people to do manual migrations we have automated with gardenmigrate

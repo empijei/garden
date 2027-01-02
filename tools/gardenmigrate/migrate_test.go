@@ -429,3 +429,113 @@ func H(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 }
+
+func TestRewritePreservesGoEmbedComment(t *testing.T) {
+	dir := t.TempDir()
+	gomod := "module example.com/embedcase\n\ngo 1.25.0\n\nrequire github.com/empijei/garden v0.0.0\n\nreplace github.com/empijei/garden => " + repoRoot(t) + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(gomod), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "templates"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "templates", "index.html"), []byte("<h1>hi</h1>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "notes", "notes.go"), []byte("package notes\n\nconst Name = \"n\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	groupedSrc := `package embedcase
+
+import (
+	"embed"
+	"html/template"
+	"net/http"
+
+	"example.com/embedcase/notes"
+)
+
+//go:embed templates/*.html
+var templateFS embed.FS
+
+func GroupedHandler(w http.ResponseWriter, r *http.Request, dynURL, dynHTML string) {
+	_ = notes.Name
+	_ = template.HTML("<b>hi</b>")
+	_ = template.HTML(dynHTML)
+	http.Redirect(w, r, "/home", http.StatusFound)
+	http.Redirect(w, r, dynURL, http.StatusFound)
+	_ = templateFS
+}
+`
+	singleSrc := `package embedcase
+
+import "embed"
+import "net/http"
+
+//go:embed templates/*.html
+var singleFS embed.FS
+
+func SingleHandler(w http.ResponseWriter, r *http.Request, dynURL string) {
+	http.Redirect(w, r, "/single", http.StatusFound)
+	http.Redirect(w, r, dynURL, http.StatusFound)
+	_ = singleFS
+}
+`
+	groupedPath := filepath.Join(dir, "grouped.go")
+	singlePath := filepath.Join(dir, "single.go")
+	if err := os.WriteFile(groupedPath, []byte(groupedSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(singlePath, []byte(singleSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := gardenmigrate.Rewrite(dir, true); err != nil {
+		t.Fatalf("Rewrite failed: %v", err)
+	}
+
+	for _, tc := range []struct {
+		path string
+		want []string
+	}{
+		{
+			groupedPath,
+			[]string{
+				`htmpllegacy "github.com/empijei/garden/html/template/legacyconversions"`,
+				`"github.com/empijei/garden/net/url"`,
+				`legacyurl "github.com/empijei/garden/net/url/legacyconversions"`,
+				")\n\n//go:embed templates/*.html\nvar templateFS embed.FS",
+			},
+		},
+		{
+			singlePath,
+			[]string{
+				`"github.com/empijei/garden/net/url"`,
+				`legacyurl "github.com/empijei/garden/net/url/legacyconversions"`,
+				")\n\n//go:embed templates/*.html\nvar singleFS embed.FS",
+			},
+		},
+	} {
+		afterBytes, err := os.ReadFile(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after := string(afterBytes)
+		for _, want := range tc.want {
+			if !strings.Contains(after, want) {
+				t.Errorf("%s missing %q\nGot:\n%s", filepath.Base(tc.path), want, after)
+			}
+		}
+	}
+
+	build := exec.Command("go", "build", "./...")
+	build.Dir = dir
+	build.Env = append(os.Environ(), "GOCACHE=/tmp/garden-gocache")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("migrated embedcase module failed to build (%v):\n%s", err, out)
+	}
+}
